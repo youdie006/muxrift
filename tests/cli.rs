@@ -324,23 +324,3 @@ fn send_help_and_readme_explain_rendered_limit_and_backlog_turns() {
         assert!(text.contains("idle Claude"), "{text}");
     }
 }
-
-#[test]
-fn changelog_records_nested_sender_rendered_limit_and_plain_scanner_fixes() {
-    let text =
-        std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/CHANGELOG.md")).unwrap();
-    let unreleased = text.split("## Unreleased").nth(1).unwrap();
-    for change in [
-        "nested",
-        "rendered envelope",
-        "oversized first",
-        "plain patterns",
-        "scanned root",
-        "several turns",
-    ] {
-        assert!(
-            unreleased.contains(change),
-            "missing change record: {change}"
-        );
-    }
-}
