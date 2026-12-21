@@ -1,0 +1,162 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - scripts/linux-glibc.sh
+      - npm/**
+      - install.sh
+      - Cargo.toml
+      - Cargo.lock
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  notes:
+    name: Validate release notes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Extract release notes
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Accept both "## 1.2.3" and "## [1.2.3] - DATE" headings.
+          awk -v v="${GITHUB_REF_NAME#v}" '
+            /^## / {
+              t = substr($0, 4)
+              sub(/^\[/, "", t)
+              sub(/\].*$/, "", t)
+              sub(/[ \t].*$/, "", t)
+              if (on) exit
+              if (t == v) on = 1
+              next
+            }
+            on { buf[n++] = $0 }
+            END {
+              s = 0
+              while (s < n && buf[s] ~ /^[ \t]*$/) s++
+              e = n - 1
+              while (e >= s && buf[e] ~ /^[ \t]*$/) e--
+              for (i = s; i <= e; i++) print buf[i]
+            }
+          ' CHANGELOG.md > RELEASE_NOTES.md
+          if [ ! -s RELEASE_NOTES.md ]; then
+            echo "CHANGELOG.md has no notes for $GITHUB_REF_NAME" >&2
+            echo "Rename \"## Unreleased\" to \"## ${GITHUB_REF_NAME#v} - YYYY-MM-DD\", commit, and re-tag." >&2
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: release-notes
+          path: RELEASE_NOTES.md
+          if-no-files-found: error
+
+  build:
+    name: ${{ matrix.target }}
+    needs: notes
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+          # The universal macOS SDK supports both targets on this runner.
+          - os: macos-15
+            target: aarch64-apple-darwin
+          - os: macos-15
+            target: x86_64-apple-darwin
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+      - name: Check packaging tools
+        run: |
+          node --test npm/
+          sh -n install.sh
+          sh -n scripts/linux-glibc.sh
+          sh scripts/leak-check.sh .
+
+      - name: Build (macOS)
+        if: runner.os == 'macOS'
+        run: cargo build --locked --release --target ${{ matrix.target }} --bin muxrift
+      - uses: actions/setup-python@v7
+        if: runner.os == 'Linux'
+        with:
+          python-version: "3.12"
+      - name: Build (Linux, glibc 2.17)
+        if: runner.os == 'Linux'
+        run: sh scripts/linux-glibc.sh --release
+
+      - name: Package
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          version=$(awk -F '"' '/^version = / { print $2; exit }' Cargo.toml)
+          tag="v$version"
+          if [[ "$GITHUB_REF" == refs/tags/v* && "$GITHUB_REF_NAME" != "$tag" ]]; then
+            echo "Tag $GITHUB_REF_NAME does not match Cargo.toml version $version" >&2
+            exit 1
+          fi
+          dist="muxrift-$tag-$TARGET"
+          mkdir "$dist"
+          cp "target/$TARGET/release/muxrift" README.md LICENSE "$dist/"
+          tar czf "$dist.tar.gz" "$dist"
+          shasum -a 256 "$dist.tar.gz" > "$dist.tar.gz.sha256"
+
+      - name: Smoke-test macOS arm64
+        if: runner.os == 'macOS' && matrix.target == 'aarch64-apple-darwin'
+        run: target/aarch64-apple-darwin/release/muxrift --version
+
+      - name: Retain packages for CI inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: muxrift-${{ matrix.target }}
+          path: |
+            muxrift-*.tar.gz
+            muxrift-*.tar.gz.sha256
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download release notes
+        uses: actions/download-artifact@v5
+        with:
+          name: release-notes
+      - name: Download packages
+        uses: actions/download-artifact@v5
+        with:
+          pattern: muxrift-*
+          path: dist
+          merge-multiple: true
+      - name: Upload to release
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v3
+        with:
+          body_path: RELEASE_NOTES.md
+          files: |
+            dist/muxrift-*.tar.gz
+            dist/muxrift-*.tar.gz.sha256
+          fail_on_unmatched_files: true

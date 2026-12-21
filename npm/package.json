@@ -1,0 +1,45 @@
+{
+  "name": "@youdie006/muxrift",
+  "version": "0.1.0",
+  "description": "Multiverse harness: messaging between Claude Code and Codex sessions.",
+  "bin": {
+    "muxrift": "bin/muxrift.js"
+  },
+  "files": [
+    "README.md",
+    "LICENSE",
+    "bin/muxrift.js",
+    "bin/run.js",
+    "bin/exit.js"
+  ],
+  "optionalDependencies": {
+    "@youdie006/muxrift-darwin-arm64": "0.1.0",
+    "@youdie006/muxrift-darwin-x64": "0.1.0",
+    "@youdie006/muxrift-linux-x64": "0.1.0"
+  },
+  "keywords": [
+    "cli",
+    "claude",
+    "codex",
+    "sessions",
+    "messaging",
+    "tmux"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/youdie006/muxrift.git"
+  },
+  "homepage": "https://github.com/youdie006/muxrift#readme",
+  "engines": {
+    "node": ">=16"
+  },
+  "os": [
+    "darwin",
+    "linux"
+  ],
+  "cpu": [
+    "x64",
+    "arm64"
+  ]
+}

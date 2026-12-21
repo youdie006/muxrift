@@ -1,0 +1,8 @@
+{
+  "session_id": "f5cda40f-df2f-43e1-bef9-51549006a1e0",
+  "transcript_path": "/home/lab/.claude/projects/-home-lab-alpha/f5cda40f-df2f-43e1-bef9-51549006a1e0.jsonl",
+  "cwd": "/home/lab/alpha",
+  "hook_event_name": "SessionStart",
+  "source": "startup",
+  "model": "claude-opus-5-5"
+}

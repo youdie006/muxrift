@@ -1,0 +1,9 @@
+{
+  "session_id": "f5cda40f-df2f-43e1-bef9-51549006a1e0",
+  "transcript_path": "/home/lab/.claude/projects/-home-lab-alpha/f5cda40f-df2f-43e1-bef9-51549006a1e0.jsonl",
+  "cwd": "/home/lab/alpha",
+  "prompt_id": "446b2b9c-7299-4b69-b99b-1f605c464356",
+  "permission_mode": "auto",
+  "hook_event_name": "UserPromptSubmit",
+  "prompt": "Run this exact shell command and show me its output: muxrift send beta \"lab check: please reply with the word received\""
+}

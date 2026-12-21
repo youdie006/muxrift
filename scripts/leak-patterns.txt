@@ -1,0 +1,12 @@
+muxrift-leak-canary
+~/.claude/sessions/
+/etc/machine-id
+CLAUDE_CODE_SESSION_ID
+CLAUDE_SESSION_ID
+hasTrustDialogAccepted
+harness/
+swapdex/slots
+codex-slots
+thread/queue/
+experimentalApi
+computer-use

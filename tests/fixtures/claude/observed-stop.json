@@ -1,0 +1,15 @@
+{
+  "session_id": "f5cda40f-df2f-43e1-bef9-51549006a1e0",
+  "transcript_path": "/home/lab/.claude/projects/-home-lab-alpha/f5cda40f-df2f-43e1-bef9-51549006a1e0.jsonl",
+  "cwd": "/home/lab/alpha",
+  "prompt_id": "446b2b9c-7299-4b69-b99b-1f605c464356",
+  "permission_mode": "auto",
+  "effort": {
+    "level": "medium"
+  },
+  "hook_event_name": "Stop",
+  "stop_hook_active": false,
+  "last_assistant_message": "I ran the command. Here's the output:\n\n```\nqueued for beta sid=7b87cf9d (claude) id 3b14d1b9; it arrives at the target's next turn boundary\n```\n\nThe message is queued for `beta` (a Claude session, sid `7b87cf9d`). That session will get it at its next turn boundary. No reply has come back yet.",
+  "background_tasks": [],
+  "session_crons": []
+}

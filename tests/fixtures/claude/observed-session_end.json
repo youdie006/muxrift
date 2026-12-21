@@ -1,0 +1,8 @@
+{
+  "session_id": "7b87cf9d-dc2d-4f7d-ae20-b3902dc74ce1",
+  "transcript_path": "/home/lab/.claude/projects/-home-lab-beta/7b87cf9d-dc2d-4f7d-ae20-b3902dc74ce1.jsonl",
+  "cwd": "/home/lab/beta",
+  "prompt_id": "732a1b34-93ff-4952-8d59-4402c79fbb39",
+  "hook_event_name": "SessionEnd",
+  "reason": "prompt_input_exit"
+}
