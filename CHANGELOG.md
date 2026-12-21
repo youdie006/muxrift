@@ -2,8 +2,8 @@
 
 ## Unreleased
 
-- Logo: wordmark with a tear through the X, light and dark, with banner, mark and
-  social preview in assets/logo (Cinzel and Montserrat outlines, SIL OFL 1.1).
+- Logo: MUXRIFT with a violet-edged tear through the X, from the chosen
+  image concept, with banner, social preview and mark in assets/logo.
 
 - Stop sender lookup at an unregistered Claude or Codex ancestor so nested agents
   use their own registered thread or are refused, while npm's Node wrapper still

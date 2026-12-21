@@ -1,8 +1,5 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/logo/muxrift-banner-dark.svg">
-    <img src="assets/logo/muxrift-banner-light.svg" alt="muxrift, multiverse harness" width="760">
-  </picture>
+  <img src="assets/logo/muxrift-banner.png" alt="muxrift, multiverse harness" width="760">
 </p>
 
 # muxrift
