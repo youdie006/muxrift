@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 - 2026-12-22
 
 - An idle Claude Code session in a terminal now wakes and starts a turn within
   about a second of a message arriving; before, the message waited for your next
