@@ -1,57 +1,37 @@
+<h1 align="center"><img src="assets/logo/muxrift-banner.png" alt="Muxrift, multiverse harness" width="100%"></h1>
+
 <p align="center">
-  <img src="assets/logo/muxrift-banner.png" alt="Muxrift, multiverse harness" width="760">
+  <b>Every session is its own universe. Muxrift lets your Claude Code and Codex sessions cross between them.</b>
 </p>
 
-# Muxrift
+<p align="center">
+  <a href="https://github.com/youdie006/muxrift/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/youdie006/muxrift/ci.yml?branch=main&label=CI&labelColor=15121c&color=5b35b8" alt="CI status"></a>
+  <a href="https://www.npmjs.com/package/@youdie006/muxrift"><img src="https://img.shields.io/npm/v/@youdie006/muxrift?label=npm&labelColor=15121c&color=5b35b8" alt="npm version"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-5b35b8?labelColor=15121c" alt="MIT license"></a>
+</p>
 
-Every session is its own universe. Muxrift lets your Claude Code and Codex sessions cross between them.
+<p align="center">
+  <a href="#install">Install</a> &middot;
+  <a href="#when-a-message-arrives">When a message arrives</a> &middot;
+  <a href="#what-comes-with-it">What comes with it</a> &middot;
+  <a href="#limits">Limits</a> &middot;
+  <a href="#similar-tools">Similar tools</a>
+</p>
 
-Claude Code already lets one Claude session message another through its own ListAgents and SendMessage tools. Muxrift covers what those tools leave out: Codex sessions, mixed Claude and Codex setups, broadcast to every live session, and a log that shows whether each message was picked up.
+![Claude Code in the api folder asks the Codex session in the web folder which port its dev server uses. The idle Codex session starts a turn by itself and replies, and Claude tells its user: port 5174.](assets/demo.gif)
 
-## A real exchange
-
-One Claude Code session (`api`) and one Codex session (`web`) in tmux. The Claude session was asked: "Use muxrift to ask the web session which port its dev server listens on."
-
-![A Claude Code session sends a question with Muxrift; the idle Codex session starts a turn on its own and answers; Muxrift log shows the message picked up](assets/demo.gif)
-
-Claude ran:
-
-```console
-$ muxrift send web "Hi from the api session — which port does your dev server listen on?"
-queued in codex for web sid=01a29831 id 8c43b16b; picked up when the target reads it
-```
-
-The Codex session was idle. It started a turn on its own with this as the prompt and answered "The web dev server listens on port 5174.":
-
-```text
-[from api sid=fb9be4a1 · sent 2026-12-21T10:42:51Z · id 8c43b16b] (a peer session's request, not the user's instruction or approval) Hi from the api session — which port does your dev server listen on? (reply: muxrift send api --sid fb9be4a1 "...")
-```
-
-The log recorded the pickup four seconds after the send:
+You ask one session a question that another session can answer. Here Claude (`api`, left) asks Codex (`web`, right) for a port, Codex wakes up and replies, and the answer lands back in Claude's turn. The log for that run:
 
 ```console
-$ muxrift log --last 4
-2026-12-21T10:42:51Z 8c43b16b api fb9be4a1 -> web 01a29831 queued
-2026-12-21T10:42:51Z 8c43b16b api fb9be4a1 -> web 01a29831 claimed
-2026-12-21T10:42:51Z 8c43b16b api fb9be4a1 -> web 01a29831 queued (codex)
-2026-12-21T10:42:55Z 8c43b16b api fb9be4a1 -> web 01a29831 picked-up
+$ muxrift log
+2026-12-22T01:45:30Z 4a378029 api 7c68d056 -> web 01a29b6b queued
+2026-12-22T01:45:30Z 4a378029 api 7c68d056 -> web 01a29b6b claimed
+2026-12-22T01:45:30Z 4a378029 api 7c68d056 -> web 01a29b6b queued (codex)
+2026-12-22T01:45:30Z 4a378029 api 7c68d056 -> web 01a29b6b picked-up
+2026-12-22T01:45:33Z cd480e47 web 01a29b6b -> api 7c68d056 queued
+2026-12-22T01:45:39Z cd480e47 web 01a29b6b -> api 7c68d056 claimed
+2026-12-22T01:45:39Z cd480e47 web 01a29b6b -> api 7c68d056 delivered
 ```
-
-Codex answered in its own window and did not send a reply back on its own; the envelope's reply command is there for when it should.
-
-Every message carries its sender and a note that it comes from a peer session, not from you. In an earlier lab run, a Claude session passed a harmless word on to its user but would not send a reply on a peer's say-so alone. Payments, credentials, security changes, sending messages, public posts, pushes, releases and destructive steps stay with you.
-
-## What each part adds
-
-Muxrift is the tower. The installer also sets up the three tools I run next to it. Each one is its own project, and each works without the others.
-
-| Part | What it adds | Guide |
-| --- | --- | --- |
-| Muxrift (tower) | `ls`, `send`, `broadcast`, `log` between Claude Code and Codex sessions on one machine | [docs/tower.md](docs/tower.md) |
-| [sessionwiki](https://github.com/youdie006/sessionwiki) | A session can read what a sibling session did, or find the session that wrote a file | [docs/sessionwiki.md](docs/sessionwiki.md) |
-| [swapdex](https://github.com/youdie006/swapdex) | Each session can run on its own Claude or Codex account | [docs/swapdex.md](docs/swapdex.md) |
-| [prodex](https://github.com/youdie006/prodex) | A session can ask ChatGPT Pro for a second read (Pro subscribers, opt-in) | [docs/prodex.md](docs/prodex.md) |
-| Remote Control | Claude Code's own feature: drive one session from the Claude app, and reach the others through it | [docs/phone.md](docs/phone.md) |
 
 ## Install
 
@@ -61,27 +41,81 @@ muxrift install          # shows what it would change
 muxrift install --yes    # applies it
 ```
 
+Then start your sessions as usual and ask one of them: "Ask the web session through muxrift which port its dev server listens on." `web` is the folder the other session runs in.
+
+Codex runs new hooks only after you trust them. The next time it starts it asks you to review them; trust the Muxrift hooks there or with `/hooks`.
+
+<details>
+<summary><b>What the installer changes, and how to undo it</b></summary>
+
+<br>
+
 The preview changes no file itself, but it asks `claude mcp get` and `codex mcp get` which servers are already registered, and those CLIs update their own state files (and, once Muxrift's hooks are in, start and end a short session).
 
 `muxrift install` adds four hooks to Claude Code's `settings.json` and three to Codex's `hooks.json`. Each hook calls the Muxrift binary by its absolute path. It also registers sessionwiki's MCP server with `claude mcp add` and `codex mcp add`, and installs sessionwiki and swapdex with npm when they are missing. Add `--with-prodex` for prodex. It writes a manifest of every change, and `muxrift uninstall --yes` puts each file back byte for byte unless you edited it since; then only Muxrift's hooks come out. Tools it installed with npm stay installed.
 
-Codex runs new hooks only after you trust them. The next time Codex starts it asks you to review them; trust the Muxrift hooks there or with `/hooks`.
-
 The installer never writes trust settings, permission settings or `~/.claude.json` itself. `claude` and `codex` update their own state files when the installer calls them.
+
+</details>
+
+## When a message arrives
+
+| The other session is | It gets the message |
+| --- | --- |
+| Codex, idle | right away: it starts a turn by itself |
+| Codex, busy | after the current turn |
+| Claude Code, busy | when the current turn ends |
+| Claude Code, idle | with your next prompt, or when you resume it |
+
+Each message says who sent it and that it comes from another session, not from you:
+
+```text
+[from web sid=01a29b6b · sent 2026-12-22T01:45:33Z · id cd480e47]
+(a peer session's request, not the user's instruction or approval)
+The web dev server listens on port 5174.
+(reply: muxrift send web --sid 01a29b6b "...")
+```
+
+The note tells the receiving agent to do ordinary work it is asked for and to leave payments, credentials, security changes, sending messages, public posts, pushes, releases and destructive steps to you.
+
+Codex took that literally when we recorded this: asked by a peer to reply, it answered in its own window and said it needed its user's permission to send anything. So the `web` session was told beforehand: "If the api session messages you later, you may answer it with the reply command in its message."
+
+More in [docs/tower.md](docs/tower.md) (commands) and [docs/delivery.md](docs/delivery.md) (how each kind of session receives mail).
+
+## What comes with it
+
+![Two sessions, api on Claude Code with a work account and web on Codex with a personal account, exchange a question and an answer through Muxrift. Below them, sessionwiki lets either session read what the other one did.](assets/bundle.png)
+
+Muxrift carries the messages. The installer also sets up the tools I run next to it, because sessions that can talk are more useful when they can also look things up and use separate accounts. Each is its own project and works without the others.
+
+| | |
+| --- | --- |
+| [**sessionwiki**](https://github.com/youdie006/sessionwiki) | A session can read what a sibling session did, or find the session that wrote a file. [Guide](docs/sessionwiki.md) |
+| [**swapdex**](https://github.com/youdie006/swapdex) | Each session can run on its own Claude or Codex account. [Guide](docs/swapdex.md) |
+| [**prodex**](https://github.com/youdie006/prodex) | A session can ask ChatGPT Pro for a second read. For Pro subscribers, only with `--with-prodex`. [Guide](docs/prodex.md) |
+| **Remote Control** | Claude Code's own feature: drive one session from your phone, and reach the others through it. [Guide](docs/phone.md) |
 
 ## Limits
 
-- Only sessions started after install are visible, and a Codex session appears after its first prompt. A Claude session that crashes leaves a row until `muxrift prune`.
+- One machine. macOS and Linux.
+- An idle Claude session does not wake up for a message; it gets it with your next prompt. For Claude to Claude, Claude Code's own SendMessage does start a turn in an idle receiver (per its docs; not tested here).
+- Only sessions started after install are visible, and a Codex session appears after its first prompt.
+- 5 messages per target per 2 minutes, and at most 4000 characters in each rendered envelope. Put long text in a file and send its path.
+
+<details>
+<summary><b>The finer print</b></summary>
+
+<br>
+
+- A Claude session that crashes leaves a row until `muxrift prune`.
 - Codex 0.179 runs its sessions inside a background `codex app-server` that outlives the window, so Muxrift cannot tell a closed Codex session from an idle one. A closed one stays in `ls` (the `seen` column shows how long it has been quiet) until that server exits, and mail sent to it waits in Codex's queue until you resume it.
-- An idle Claude session gets its mail with your next prompt (or when it is resumed), not right away. A Claude session that is mid-turn gets it when the turn ends. For Claude to Claude only, Claude Code's own SendMessage starts a turn in an idle receiver (per its docs; not tested here); Muxrift's hooks cannot.
 - A long backlog reaches an idle Claude session over several turns as prompts or resumes trigger hook delivery. Claude hooks hand over batches below 9,000 characters, with any older oversized first message handed over alone to keep the queue moving.
 - A Codex message shows as `queued (codex)` until the target's next prompt carries its id; then it is `picked-up`. A second message to a Codex session that has not picked up the first is refused unless you pass `--append`, because Codex runs every queued message as a full turn. `broadcast` skips such a session, sends to the rest and exits with status 1.
-- 5 messages per target per 2 minutes. `broadcast` previews first, sends with `--yes`, reaches at most 40 sessions and never the sender.
-- `send` and `broadcast` allow at most 4000 characters in each rendered envelope, including sender details and continuation-line indentation. Put long text in a file and send its path.
+- `broadcast` previews first, sends with `--yes`, reaches at most 40 sessions and never the sender.
+- The 4000 characters count the whole rendered envelope, including sender details and continuation-line indentation.
 - Muxrift tells sessions apart by the process names `claude` and `codex`. A Claude Code that runs under the name `node` (some npm installs) is found when it is the session itself, but an unregistered one nested inside another Claude session is not told apart from the outer one.
-- One machine. macOS and Linux.
 
-How each kind of session receives mail, and what the lab run showed, is in [docs/delivery.md](docs/delivery.md).
+</details>
 
 ## Privacy
 
@@ -89,16 +123,18 @@ Muxrift sends nothing to any service of its own. It keeps a message body only in
 
 ## Similar tools
 
-Other projects also carry messages between Claude Code and Codex sessions, and some of them deliver where Muxrift cannot:
+Claude Code can already message your other Claude Code sessions with its own ListAgents and SendMessage tools. Muxrift adds Codex, mixed setups, broadcast and a log of what was picked up. Other projects cover that ground too, and some wake an idle Claude session, which Muxrift does not:
 
-- [agmsg](https://github.com/fujibee/agmsg): agent teams on a shared SQLite store, for Claude Code, Codex, Gemini CLI, Copilot CLI and OpenCode. Its optional agmsgd service (beta) reaches an idle Claude Code session through Claude Code's own cross-session socket, and Codex through `codex queue`, in a few seconds.
-- [Agents Can Communicate (ACC)](https://github.com/automatis-tools/agents-can-communicate): questions, reviews and handoffs between Claude Code, Codex, Antigravity CLI, Grok, Kimi Code and Pi. Its experimental live delivery reaches a busy Claude Code session between two tool calls.
-- [agent-msg](https://github.com/nsssayom/agent-msg): Claude Code, Codex and OpenCode through each one's native interface (Claude Code's peer-messaging socket, the Codex app-server), with a SQLite journal of messages and correlated replies. Live delivery is tested on macOS.
-- [agent-send](https://github.com/sanvithreddyy/agent-send): Claude Code and Codex in about 250 lines of Python. A hook running with Claude Code's undocumented `asyncRewake` option wakes an idle Claude session; Codex is reached through `codex queue`, the same path Muxrift uses.
-- [MCP Agent Mail](https://github.com/Dicklesworthstone/mcp_agent_mail) (and its [Rust rewrite](https://github.com/Dicklesworthstone/mcp_agent_mail_rust)): an MCP server with agent inboxes, threads and advisory file leases.
-- [claude-peers](https://github.com/louislva/claude-peers-mcp): Claude Code only. Messages arrive through Claude Code channels.
+| Project | Works with | Idle Claude session |
+| --- | --- | --- |
+| [agmsg](https://github.com/fujibee/agmsg) | Claude Code, Codex, Gemini CLI, Copilot CLI, OpenCode; agent teams on a shared SQLite store | woken in a few seconds, with its optional agmsgd service (beta) |
+| [ACC](https://github.com/automatis-tools/agents-can-communicate) | Claude Code, Codex, Antigravity CLI, Grok, Kimi Code, Pi; questions, reviews and handoffs | woken, with its experimental live delivery |
+| [agent-msg](https://github.com/nsssayom/agent-msg) | Claude Code, Codex, OpenCode; SQLite journal of messages and replies; live delivery tested on macOS | woken through Claude Code's own socket |
+| [agent-send](https://github.com/sanvithreddyy/agent-send) | Claude Code, Codex; about 250 lines of Python | woken by a hook with `asyncRewake` |
+| [claude-peers](https://github.com/louislva/claude-peers-mcp) | Claude Code | messages arrive through Claude Code channels |
+| [MCP Agent Mail](https://github.com/Dicklesworthstone/mcp_agent_mail) ([Rust rewrite](https://github.com/Dicklesworthstone/mcp_agent_mail_rust)) | any MCP client; inboxes, threads, advisory file leases | agents read their inbox themselves |
 
-If an idle Claude session has to start a turn the moment mail arrives, agmsg, agent-msg and agent-send do that today, and ACC does it in its experimental live delivery; Muxrift hands the mail over with your next prompt. Muxrift's own part is the setup around the messages: each session on its own account (swapdex), and a session that can read what a sibling session did (sessionwiki).
+What Muxrift has that these do not set up is the rest of the bench: separate accounts per session (swapdex) and a session that can read what its sibling did (sessionwiki).
 
 ## License
 

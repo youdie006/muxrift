@@ -11,6 +11,12 @@
   MCP Agent Mail and claude-peers, and says that agmsg, agent-msg, agent-send
   and ACC (experimental live delivery) wake an idle Claude session when mail
   arrives, while Muxrift hands it over with the next prompt.
+- README: rearranged so the demo and the install steps come first, with a table
+  of when each kind of session gets a message, a picture of what is installed
+  alongside, and the finer print folded. The demo is a new recording with
+  readable text, in which the answer travels back to the asking session.
+- Docs: how to let a Codex session send its answer back (docs/tower.md). Codex
+  does not reply on a peer's request until its own user allows it.
 - Docs: the project name is written Muxrift in prose, as in the logo. The
   command, the npm packages and file names stay lowercase (`muxrift`).
 

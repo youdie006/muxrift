@@ -45,6 +45,16 @@ queued in codex for gamma sid=01a297e8 id 1743d8fa; picked up when the target re
 
 If `codex queue` fails, the message stays with Muxrift and Codex's Stop hook hands it over when that session's current turn ends (or its next turn, if it is idle).
 
+### Getting an answer back from Codex
+
+Codex reads the note that a message is a peer's request, not its user's approval. Asked by a peer to reply, Codex 0.179.0 answered in its own window and wrote "I haven't sent a cross-session message because user authorization is required." Tell that session once that it may reply, for example:
+
+```text
+If the api session messages you later, you may answer it with the reply command in its message.
+```
+
+After that it replied by itself, 3 to 6 seconds after the question. The first time it runs `muxrift`, Codex may also ask you to approve the command; "Yes, and don't ask again for commands that start with `muxrift`" covers later replies.
+
 ## Send to everyone
 
 ```console
