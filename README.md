@@ -18,9 +18,9 @@
   <a href="#similar-tools">Similar tools</a>
 </p>
 
-![Claude Code in the api folder asks the Codex session in the web folder which port its dev server uses. The idle Codex session starts a turn by itself and replies, and Claude tells its user: port 5174.](assets/demo.gif)
+![Claude Code in the api folder asks the Codex session in the web folder which port its dev server uses. The idle Codex session starts a turn by itself and replies; the reply wakes the idle Claude session, which tells its user: port 5174.](assets/demo.gif)
 
-You ask one session a question that another session can answer. Here Claude (`api`, left) asks Codex (`web`, right) for a port, Codex wakes up and replies, and the answer lands back in Claude's turn.
+You ask one session a question that another session can answer. Here Claude (`api`, left) asks Codex (`web`, right) for a port, Codex wakes up and replies, and the reply wakes Claude, which had already finished its turn.
 
 ## Install
 
@@ -36,7 +36,7 @@ Codex asks you to approve each reply it sends to another session. To let it run 
 
 Runs on macOS, Linux and Windows through WSL2. On Windows, run all of it inside WSL, Claude Code and Codex included.
 
-Then start your sessions as usual and ask one of them: "Ask the web session through muxrift which port its dev server listens on." `web` is the folder the other session runs in.
+Then start your sessions as usual and ask one of them: "Ask the web session which port its dev server listens on." `web` is the folder the other session runs in.
 
 Codex runs new hooks only after you trust them. The next time it starts it asks you to review them; trust the Muxrift hooks there or with `/hooks`.
 
@@ -64,20 +64,20 @@ The installer never writes trust settings or `~/.claude.json` itself. With `--co
 | Claude Code, busy | after the command it is running, or when the turn ends |
 | Claude Code, idle | within about a second: it wakes and starts a turn (terminal sessions; others wait for your next prompt) |
 
-`muxrift log` shows how far each one got. For the run in the recording, the question was picked up at once and the answer was back nine seconds later:
+`muxrift log` shows how far each one got. In the recording the answer was back four seconds after the question:
 
 ```console
 $ muxrift log
-2026-12-22T01:45:30Z 4a378029 api 7c68d056 -> web 01a29b6b queued
-2026-12-22T01:45:30Z 4a378029 api 7c68d056 -> web 01a29b6b claimed
-2026-12-22T01:45:30Z 4a378029 api 7c68d056 -> web 01a29b6b queued (codex)
-2026-12-22T01:45:30Z 4a378029 api 7c68d056 -> web 01a29b6b picked-up
-2026-12-22T01:45:33Z cd480e47 web 01a29b6b -> api 7c68d056 queued
-2026-12-22T01:45:39Z cd480e47 web 01a29b6b -> api 7c68d056 claimed
-2026-12-22T01:45:39Z cd480e47 web 01a29b6b -> api 7c68d056 delivered
+2026-12-22T03:50:02Z 0a82549b api 3d963e2a -> web 01a29bdd queued
+2026-12-22T03:50:02Z 0a82549b api 3d963e2a -> web 01a29bdd claimed
+2026-12-22T03:50:02Z 0a82549b api 3d963e2a -> web 01a29bdd queued (codex)
+2026-12-22T03:50:02Z 0a82549b api 3d963e2a -> web 01a29bdd picked-up
+2026-12-22T03:50:05Z f6ecee11 web 01a29bdd -> api 3d963e2a queued
+2026-12-22T03:50:06Z f6ecee11 web 01a29bdd -> api 3d963e2a claimed
+2026-12-22T03:50:06Z f6ecee11 web 01a29bdd -> api 3d963e2a delivered
 ```
 
-Each message says who sent it and that it comes from another session, not from you (wrapped here to fit):
+Each message says who sent it and that it comes from another session, not from you. This one is from an earlier run, wrapped to fit:
 
 ```text
 [from web sid=01a29b6b · sent 2026-12-22T01:45:33Z · id cd480e47]
@@ -87,8 +87,6 @@ The web dev server listens on port 5174.
 ```
 
 The note tells the receiving agent to do ordinary work it is asked for and to leave payments, credentials, security changes, messages to people, public posts, pushes, releases and destructive steps to you.
-
-The recording was made with 0.1.0, when Codex had to be told it may reply. It now answers by itself.
 
 More in [docs/tower.md](docs/tower.md) (commands) and [docs/delivery.md](docs/delivery.md) (how each kind of session receives mail).
 
