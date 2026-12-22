@@ -98,7 +98,7 @@ Other projects also carry messages between Claude Code and Codex sessions, and s
 - [MCP Agent Mail](https://github.com/Dicklesworthstone/mcp_agent_mail) (and its [Rust rewrite](https://github.com/Dicklesworthstone/mcp_agent_mail_rust)): an MCP server with agent inboxes, threads and advisory file leases.
 - [claude-peers](https://github.com/louislva/claude-peers-mcp): Claude Code only. Messages arrive through Claude Code channels.
 
-If an idle Claude session has to start a turn the moment mail arrives, agmsg, agent-msg and agent-send do that today; muxrift hands the mail over with your next prompt. muxrift's own part is the setup around the messages: each session on its own account (swapdex), and a session that can read what a sibling session did (sessionwiki).
+If an idle Claude session has to start a turn the moment mail arrives, agmsg, agent-msg and agent-send do that today, and ACC does it in its experimental live delivery; muxrift hands the mail over with your next prompt. muxrift's own part is the setup around the messages: each session on its own account (swapdex), and a session that can read what a sibling session did (sessionwiki).
 
 ## License
 

@@ -3,9 +3,9 @@
 ## Unreleased
 
 - README: a "Similar tools" section names agmsg, ACC, agent-msg, agent-send,
-  MCP Agent Mail and claude-peers, and says that agmsg, agent-msg and
-  agent-send wake an idle Claude session when mail arrives, while muxrift hands
-  it over with the next prompt.
+  MCP Agent Mail and claude-peers, and says that agmsg, agent-msg, agent-send
+  and ACC (experimental live delivery) wake an idle Claude session when mail
+  arrives, while muxrift hands it over with the next prompt.
 
 ## 0.1.0 - 2026-12-21
 
