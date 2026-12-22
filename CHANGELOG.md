@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.1 - 2026-12-22
 
 - Fixed: `muxrift send <project>` refused with "ambiguous project" when an older
   session of the same project had closed without a SessionEnd (Codex sessions

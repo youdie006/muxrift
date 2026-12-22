@@ -3,6 +3,9 @@
 Run these steps from the repository root, in order:
 
 1. Bump the version in `Cargo.toml` and refresh `Cargo.lock` with `cargo check`.
+   Set the same version in `npm/package.json`, in `version` and in all three
+   `optionalDependencies`, then run `cargo test --all-targets` and
+   `node --test npm/`.
 2. Rename `## Unreleased` in `CHANGELOG.md` to `## <version> - <date>`
    (for example, `## 0.1.0 - 2026-12-21`), keeping the release notes underneath.
 3. Commit the version and changelog changes.

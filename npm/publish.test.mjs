@@ -13,6 +13,9 @@ function setup() {
   for (const file of ["Cargo.toml", "README.md", "LICENSE"]) {
     cpSync(join(repo, file), join(f.project, file));
   }
+  // The fixture archives are 0.1.0, whatever version the repository is at.
+  const cargo = join(f.project, "Cargo.toml");
+  writeFileSync(cargo, readFileSync(cargo, "utf8").replace(/^version\s*=\s*"[^"]+"/m, 'version = "0.1.0"'));
   f.env.NPM_LOG = join(f.root, "npm.log");
   // Refuse every operation except packing: tests cannot publish.
   executable(join(f.bin, "npm"), `#!/bin/sh
