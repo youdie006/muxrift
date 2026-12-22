@@ -87,6 +87,19 @@ How each kind of session receives mail, and what the lab run showed, is in [docs
 
 muxrift sends nothing to any service of its own. It keeps a message body only in its queue until the message is handed over, and its log keeps ids, sessions, times and states, never bodies. A message to a Codex session is passed to `codex queue` as a command-line argument, so another user on the same machine could see it in the process list for the moment that command runs. Once delivered, a message is part of the receiving session like anything you type there: it goes to that agent's model provider and into its transcript, and a Codex message also passes through Codex's own queue.
 
+## Similar tools
+
+Other projects also carry messages between Claude Code and Codex sessions, and some of them deliver where muxrift cannot:
+
+- [agmsg](https://github.com/fujibee/agmsg): agent teams on a shared SQLite store, for Claude Code, Codex, Gemini CLI, Copilot CLI and OpenCode. Its optional agmsgd service (beta) reaches an idle Claude Code session through Claude Code's own cross-session socket, and Codex through `codex queue`, in a few seconds.
+- [Agents Can Communicate (ACC)](https://github.com/automatis-tools/agents-can-communicate): questions, reviews and handoffs between Claude Code, Codex, Antigravity CLI, Grok, Kimi Code and Pi. Its experimental live delivery reaches a busy Claude Code session between two tool calls.
+- [agent-msg](https://github.com/nsssayom/agent-msg): Claude Code, Codex and OpenCode through each one's native interface (Claude Code's peer-messaging socket, the Codex app-server), with a SQLite journal of messages and correlated replies. Live delivery is tested on macOS.
+- [agent-send](https://github.com/sanvithreddyy/agent-send): Claude Code and Codex in about 250 lines of Python. A hook running with Claude Code's undocumented `asyncRewake` option wakes an idle Claude session; Codex is reached through `codex queue`, the same path muxrift uses.
+- [MCP Agent Mail](https://github.com/Dicklesworthstone/mcp_agent_mail) (and its [Rust rewrite](https://github.com/Dicklesworthstone/mcp_agent_mail_rust)): an MCP server with agent inboxes, threads and advisory file leases.
+- [claude-peers](https://github.com/louislva/claude-peers-mcp): Claude Code only. Messages arrive through Claude Code channels.
+
+If an idle Claude session has to start a turn the moment mail arrives, agmsg, agent-msg and agent-send do that today; muxrift hands the mail over with your next prompt. muxrift's own part is the setup around the messages: each session on its own account (swapdex), and a session that can read what a sibling session did (sessionwiki).
+
 ## License
 
 MIT
