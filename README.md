@@ -30,6 +30,8 @@ muxrift install          # shows what it would change
 muxrift install --yes    # applies it
 ```
 
+Runs on macOS, Linux and Windows through WSL2. On Windows, run all of it inside WSL, Claude Code and Codex included.
+
 Then start your sessions as usual and ask one of them: "Ask the web session through muxrift which port its dev server listens on." `web` is the folder the other session runs in.
 
 Codex runs new hooks only after you trust them. The next time it starts it asks you to review them; trust the Muxrift hooks there or with `/hooks`.
@@ -101,7 +103,7 @@ Muxrift carries the messages. The installer also sets up sessionwiki and swapdex
 
 ## Limits
 
-- One machine. macOS and Linux.
+- One machine. macOS, Linux, and Windows through WSL2, where Muxrift itself is developed and tested. There is no native Windows build, and a session started on the Windows side is not visible from inside WSL.
 - An idle Claude session does not wake up for a message; it gets it with your next prompt. For Claude to Claude, Claude Code's own SendMessage does start a turn in an idle receiver (per its docs; not tested here).
 - Only sessions started after install are visible, and a Codex session appears after its first prompt.
 - 5 messages per target per 2 minutes, and at most 4000 characters in each rendered envelope. Put long text in a file and send its path.
