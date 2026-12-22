@@ -80,6 +80,11 @@ pub fn run(event: Option<&str>) -> Result<()> {
     } else if let Err(error) = store.touch(&session.sid, now) {
         crate::hook_error(&format!("{error:#}"));
     }
+    if event == "SessionStart" {
+        let context = hook_common::context(event, hook_common::INTRO);
+        writeln!(io::stdout().lock(), "{context}")?;
+        return Ok(());
+    }
     if event == "UserPromptSubmit" {
         return codex::pickup(&store, &session.sid, &input.prompt);
     }

@@ -33,6 +33,7 @@ fn fixture(tool: &str, name: &str) -> String {
 fn hook(root: &TempDir, tool: &str, event: &str, stdin: String) -> Command {
     let mut command: Command = cargo_bin_cmd!("muxrift");
     command.env_remove("CODEX_THREAD_ID");
+    command.env_remove("CLAUDE_CODE_ENTRYPOINT");
     for name in ["HOME", "MUXRIFT_HOME", "CLAUDE_CONFIG_DIR", "CODEX_HOME"] {
         let path = root.path().join(name);
         fs::create_dir_all(&path).unwrap();
@@ -45,14 +46,17 @@ fn hook(root: &TempDir, tool: &str, event: &str, stdin: String) -> Command {
 }
 
 #[test]
-fn observed_payloads_are_accepted_without_output() {
+fn observed_payloads_are_accepted_and_only_a_start_says_anything() {
     for (tool, event, name) in CASES {
         let root = TempDir::new().unwrap();
-        hook(&root, tool, event, fixture(tool, name))
+        let output = hook(&root, tool, event, fixture(tool, name))
             .assert()
             .success()
-            .stdout("")
-            .stderr("");
+            .stderr("")
+            .get_output()
+            .stdout
+            .clone();
+        assert_eq!(output.is_empty(), event != "SessionStart", "{tool} {event}");
     }
 }
 

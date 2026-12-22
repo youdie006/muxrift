@@ -14,6 +14,17 @@ use muxrift::{
     store::{Mail, Session, Store, Tool},
 };
 
+/// What a starting session is told, so its agent knows the command exists.
+pub const INTRO: &str = "Other Claude Code and Codex sessions on this machine can be reached with the shell command `muxrift`: `muxrift ls` lists them by project folder (Codex sessions too, which ListAgents does not show), and `muxrift send <project> \"<message>\"` sends to one. A reply is delivered to you when it arrives; do not wait or poll for it.";
+
+/// Hook output that adds context for the model, in the form Claude Code and Codex share.
+pub fn context(event: &str, text: &str) -> String {
+    serde_json::json!({
+        "hookSpecificOutput": {"hookEventName": event, "additionalContext": text}
+    })
+    .to_string()
+}
+
 pub fn store(sweep: bool) -> Result<(Store, DateTime<Utc>)> {
     let home = match env::var_os("MUXRIFT_HOME") {
         Some(home) => PathBuf::from(home),

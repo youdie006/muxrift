@@ -1,13 +1,18 @@
 //! Claude Code registration and mail delivery at documented hook boundaries.
 
-use std::{io, path::PathBuf};
+use std::{
+    env,
+    io::{self, Write},
+    path::PathBuf,
+};
 
 use anyhow::{ensure, Context, Result};
 use muxrift::{
     liveness,
     store::{Session, Tool},
 };
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
+use serde_json::json;
 
 use crate::hook_common;
 
@@ -19,26 +24,6 @@ struct HookInput {
     #[serde(default)]
     stop_hook_active: bool,
     prompt: Option<String>,
-}
-
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct AdditionalContext<'a> {
-    hook_event_name: &'a str,
-    additional_context: String,
-}
-
-#[derive(Debug, Serialize)]
-#[serde(untagged)]
-enum HookOutput<'a> {
-    Context {
-        #[serde(rename = "hookSpecificOutput")]
-        context: AdditionalContext<'a>,
-    },
-    Stop {
-        decision: &'static str,
-        reason: String,
-    },
 }
 
 /// Handle one hook invocation; the caller reports errors without failing hooks.
@@ -107,27 +92,29 @@ pub fn run(tool: Option<&str>, event: Option<&str>) -> Result<()> {
     if event == "Stop" && (input.stop_hook_active || session.ended) {
         return Ok(());
     }
-    hook_common::deliver(
+    let delivered = hook_common::deliver(
         &store,
         &session.sid,
         now,
         |batch| {
-            let response = if event == "Stop" {
-                HookOutput::Stop {
-                    decision: "block",
-                    reason: batch,
+            Ok(match event {
+                "Stop" => json!({"decision": "block", "reason": batch}).to_string(),
+                "SessionStart" => {
+                    hook_common::context(event, &format!("{}\n\n{batch}", hook_common::INTRO))
                 }
-            } else {
-                HookOutput::Context {
-                    context: AdditionalContext {
-                        hook_event_name: event,
-                        additional_context: batch,
-                    },
-                }
-            };
-            Ok(serde_json::to_string(&response)?)
+                _ => hook_common::context(event, &batch),
+            })
         },
         &mut io::stdout().lock(),
     )?;
+    // Scripted runs (claude -p, the SDK) keep their context to themselves.
+    let scripted = env::var("CLAUDE_CODE_ENTRYPOINT").is_ok_and(|name| name.starts_with("sdk"));
+    if event == "SessionStart" && !delivered && !scripted {
+        writeln!(
+            io::stdout().lock(),
+            "{}",
+            hook_common::context(event, hook_common::INTRO)
+        )?;
+    }
     Ok(())
 }

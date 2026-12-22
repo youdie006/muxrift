@@ -13,6 +13,10 @@
 - Run `muxrift install --yes` once after upgrading: it adds three background
   handlers to Claude Code's settings.
 - `muxrift send` says whether the message will wake the target.
+- A new Claude Code or Codex session is told in one sentence that `muxrift`
+  exists and how to send with it. Before, an agent asked to "ask the web
+  session" could answer that it had no such tool. `claude -p` and SDK runs are
+  not told.
 - README: the install section tells ChatGPT Pro subscribers about
   `--with-prodex`, which was only mentioned in a table further down.
 - README: a new picture of what is installed alongside, now with prodex, in

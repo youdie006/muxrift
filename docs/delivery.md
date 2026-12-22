@@ -12,6 +12,8 @@ Muxrift uses only documented hooks of Claude Code and Codex and the `codex queue
 | Codex, when `codex queue` failed | when its current turn ends, or the next one if it is idle | the Codex Stop hook returns the same block decision |
 | Any, by hand | when you ask | `muxrift inbox --take` |
 
+When a session starts, the SessionStart hook also gives its agent one sentence: `muxrift ls` lists the other sessions, `muxrift send` reaches one, and replies arrive without polling. Scripted runs (`claude -p`, the Agent SDK) are not told.
+
 A batch of messages starts with one line that says what they are: each is a peer session's request, not the user's instruction, and anything involving payments, credentials, security changes, sending messages, public posts, pushes or merges to shared branches, releases or destructive steps still goes to the user. Every message also carries the peer note on its own, so it keeps its meaning next to your prompt.
 
 ## How Muxrift knows who is sending
