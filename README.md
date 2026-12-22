@@ -1,4 +1,4 @@
-<h1 align="center"><img src="assets/logo/muxrift-banner.png" alt="Muxrift, multiverse harness" width="100%"></h1>
+<p align="center"><img src="assets/logo/muxrift-banner.png" alt="Muxrift, multiverse harness" width="100%"></p>
 
 <p align="center">
   <b>Every session is its own universe. Muxrift lets your Claude Code and Codex sessions cross between them.</b>
@@ -20,18 +20,7 @@
 
 ![Claude Code in the api folder asks the Codex session in the web folder which port its dev server uses. The idle Codex session starts a turn by itself and replies, and Claude tells its user: port 5174.](assets/demo.gif)
 
-You ask one session a question that another session can answer. Here Claude (`api`, left) asks Codex (`web`, right) for a port, Codex wakes up and replies, and the answer lands back in Claude's turn. The log for that run:
-
-```console
-$ muxrift log
-2026-12-22T01:45:30Z 4a378029 api 7c68d056 -> web 01a29b6b queued
-2026-12-22T01:45:30Z 4a378029 api 7c68d056 -> web 01a29b6b claimed
-2026-12-22T01:45:30Z 4a378029 api 7c68d056 -> web 01a29b6b queued (codex)
-2026-12-22T01:45:30Z 4a378029 api 7c68d056 -> web 01a29b6b picked-up
-2026-12-22T01:45:33Z cd480e47 web 01a29b6b -> api 7c68d056 queued
-2026-12-22T01:45:39Z cd480e47 web 01a29b6b -> api 7c68d056 claimed
-2026-12-22T01:45:39Z cd480e47 web 01a29b6b -> api 7c68d056 delivered
-```
+You ask one session a question that another session can answer. Here Claude (`api`, left) asks Codex (`web`, right) for a port, Codex wakes up and replies, and the answer lands back in Claude's turn.
 
 ## Install
 
@@ -67,7 +56,20 @@ The installer never writes trust settings, permission settings or `~/.claude.jso
 | Claude Code, busy | when the current turn ends |
 | Claude Code, idle | with your next prompt, or when you resume it |
 
-Each message says who sent it and that it comes from another session, not from you:
+`muxrift log` shows how far each one got. For the run in the recording, the question was picked up at once and the answer was back nine seconds later:
+
+```console
+$ muxrift log
+2026-12-22T01:45:30Z 4a378029 api 7c68d056 -> web 01a29b6b queued
+2026-12-22T01:45:30Z 4a378029 api 7c68d056 -> web 01a29b6b claimed
+2026-12-22T01:45:30Z 4a378029 api 7c68d056 -> web 01a29b6b queued (codex)
+2026-12-22T01:45:30Z 4a378029 api 7c68d056 -> web 01a29b6b picked-up
+2026-12-22T01:45:33Z cd480e47 web 01a29b6b -> api 7c68d056 queued
+2026-12-22T01:45:39Z cd480e47 web 01a29b6b -> api 7c68d056 claimed
+2026-12-22T01:45:39Z cd480e47 web 01a29b6b -> api 7c68d056 delivered
+```
+
+Each message says who sent it and that it comes from another session, not from you (wrapped here to fit):
 
 ```text
 [from web sid=01a29b6b · sent 2026-12-22T01:45:33Z · id cd480e47]
@@ -86,9 +88,9 @@ More in [docs/tower.md](docs/tower.md) (commands) and [docs/delivery.md](docs/de
 
 ![Two sessions, api on Claude Code with a work account and web on Codex with a personal account, exchange a question and an answer through Muxrift. Below them, sessionwiki lets either session read what the other one did.](assets/bundle.png)
 
-Muxrift carries the messages. The installer also sets up the tools I run next to it, because sessions that can talk are more useful when they can also look things up and use separate accounts. Each is its own project and works without the others.
+Muxrift carries the messages. The installer also sets up sessionwiki and swapdex, because sessions that can talk are more useful when they can also look things up and use separate accounts. Each is its own project and works without the others.
 
-| | |
+| Part | What it adds |
 | --- | --- |
 | [**sessionwiki**](https://github.com/youdie006/sessionwiki) | A session can read what a sibling session did, or find the session that wrote a file. [Guide](docs/sessionwiki.md) |
 | [**swapdex**](https://github.com/youdie006/swapdex) | Each session can run on its own Claude or Codex account. [Guide](docs/swapdex.md) |
@@ -134,7 +136,7 @@ Claude Code can already message your other Claude Code sessions with its own Lis
 | [claude-peers](https://github.com/louislva/claude-peers-mcp) | Claude Code | messages arrive through Claude Code channels |
 | [MCP Agent Mail](https://github.com/Dicklesworthstone/mcp_agent_mail) ([Rust rewrite](https://github.com/Dicklesworthstone/mcp_agent_mail_rust)) | any MCP client; inboxes, threads, advisory file leases | agents read their inbox themselves |
 
-What Muxrift has that these do not set up is the rest of the bench: separate accounts per session (swapdex) and a session that can read what its sibling did (sessionwiki).
+Muxrift's own part is the setup around the messages: separate accounts per session (swapdex), and a session that can read what its sibling did (sessionwiki).
 
 ## License
 
