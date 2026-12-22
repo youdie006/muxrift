@@ -156,7 +156,7 @@ impl Agent {
     fn finish(&self, base: &Path) -> i32 {
         until(
             || fs::read_to_string(base.with_extension("status")).is_ok_and(|s| !s.is_empty()),
-            Duration::from_secs(15),
+            Duration::from_secs(45),
         );
         fs::read_to_string(base.with_extension("status"))
             .unwrap()

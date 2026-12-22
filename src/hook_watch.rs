@@ -18,6 +18,10 @@ struct HookInput {
     hook_event_name: String,
 }
 
+/// Seconds between checks that Claude still runs. Linux reads /proc; macOS has to start
+/// ps, which would cost battery every second in every open session.
+const ALIVE_EVERY: u64 = if cfg!(target_os = "linux") { 1 } else { 30 };
+
 /// Wait for mail in an interactive terminal; true is the sole hook wake path.
 ///
 /// # Errors
@@ -44,12 +48,16 @@ pub fn run() -> Result<bool> {
         return Ok(false);
     };
     let began = Instant::now();
+    let mut checked = began;
     let mut existed = store.session(&input.session_id)?.is_some();
     loop {
         // Let the synchronous handler for the same event deliver first.
         thread::sleep(Duration::from_secs(1));
-        if !liveness::alive(pid, start) {
-            return Ok(false);
+        if checked.elapsed() >= Duration::from_secs(ALIVE_EVERY) {
+            if !liveness::alive(pid, start) {
+                return Ok(false);
+            }
+            checked = Instant::now();
         }
         let Some(session) = store.session(&input.session_id)? else {
             if existed || began.elapsed() >= Duration::from_secs(10) {
@@ -61,8 +69,12 @@ pub fn run() -> Result<bool> {
         if session.ended || (session.pid, session.start) != (pid, start) {
             return Ok(false);
         }
-        if session.wake_count >= WAKE_LIMIT {
+        if session.wake_count >= WAKE_LIMIT || store.pending_count(&session.sid)? == 0 {
             continue;
+        }
+        // Never take mail for a Claude that died since the last check.
+        if !liveness::alive(pid, start) {
+            return Ok(false);
         }
         if hook_common::deliver(
             &store,
