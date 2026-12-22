@@ -64,6 +64,7 @@ pub fn run(event: Option<&str>) -> Result<()> {
         codex_home: None,
         started_at: now.to_rfc3339(),
         last_seen: String::new(),
+        wake_count: 0,
         ended: false,
     });
     if known.is_none() || event == "SessionStart" {
@@ -78,6 +79,11 @@ pub fn run(event: Option<&str>) -> Result<()> {
         store.register(&session)?;
     } else if let Err(error) = store.touch(&session.sid, now) {
         crate::hook_error(&format!("{error:#}"));
+    }
+    if event == "SessionStart" {
+        let context = hook_common::context(event, hook_common::INTRO);
+        writeln!(io::stdout().lock(), "{context}")?;
+        return Ok(());
     }
     if event == "UserPromptSubmit" {
         return codex::pickup(&store, &session.sid, &input.prompt);

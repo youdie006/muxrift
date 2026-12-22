@@ -71,6 +71,7 @@ pub fn deliver(session: &Session, mail: &Mail, append: bool) -> Result<Delivery>
             codex_home: None,
             started_at: mail.sent.clone(),
             last_seen: String::new(),
+            wake_count: 0,
             ended: false,
         });
     let now = Utc::now();

@@ -1,6 +1,6 @@
 [package]
 name = "muxrift"
-version = "0.1.1"
+version = "0.2.0"
 edition = "2021"
 description = "A multiverse harness: Claude Code and Codex sessions that message each other through documented hooks."
 license = "MIT"

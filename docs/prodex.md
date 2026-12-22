@@ -1,5 +1,7 @@
 # prodex: a second read from ChatGPT Pro
 
+`muxrift pro [ARGS]...` runs the same commands as `prodex [ARGS]...`.
+
 Some answers change what you do next: a name you will live with, a design you cannot cheaply undo, a bug two fixes did not clear. For those I have the session ask ChatGPT Pro before acting. prodex drives the ChatGPT web app in a browser you are signed in to and exposes it as an MCP tool, `pro_consult`, that Claude Code and Codex call like any other tool. It needs a ChatGPT Pro subscription, so the installer adds it only when asked:
 
 ```sh

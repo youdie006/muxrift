@@ -37,6 +37,7 @@ impl Env {
             codex_home: Some(root.path().join("codex")),
             started_at: "2000-01-01T00:00:00Z".into(),
             last_seen: "2000-01-01T00:00:00Z".into(),
+            wake_count: 0,
             ended: false,
         };
         store.register(&session).unwrap();

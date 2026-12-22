@@ -71,6 +71,7 @@ impl TestEnv {
             codex_home: None,
             started_at: Utc::now().to_rfc3339(),
             last_seen: String::new(),
+            wake_count: 0,
             ended: false,
         };
         let mail = Mail {
@@ -105,7 +106,11 @@ impl TestEnv {
 #[test]
 fn session_start_records_codex_home() {
     let env = TestEnv::new();
-    assert!(env.hook("session_start.json").stdout.is_empty());
+    let output: Value = serde_json::from_slice(&env.hook("session_start.json").stdout).unwrap();
+    let context = &output["hookSpecificOutput"];
+    assert_eq!(context["hookEventName"], "SessionStart");
+    let intro = context["additionalContext"].as_str().unwrap();
+    assert!(intro.contains("`muxrift send <project>"), "{intro}");
     let session = env.target();
     assert_eq!(session.tool, Tool::Codex);
     assert_eq!(session.project, "project");
@@ -386,7 +391,9 @@ fn every_hook_sweeps_and_only_stop_hands_over_mail() {
             && e.state == MailState::Queued
             && e.at > chrono::DateTime::parse_from_rfc3339(&mail.sent).unwrap()));
         if fixture != "stop.json" {
-            assert!(output.stdout.is_empty());
+            let text = String::from_utf8(output.stdout).unwrap();
+            assert_eq!(text.is_empty(), fixture != "session_start.json");
+            assert!(!text.contains(fixture), "mail was handed over: {text}");
             let claim = env.store().claim(SID, Utc::now()).unwrap();
             assert_eq!(claim.len(), 1);
             env.store().confirm(SID, &[mail.id], Utc::now()).unwrap();

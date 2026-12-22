@@ -49,6 +49,9 @@ pub struct Session {
     /// Latest hook time in RFC3339 format; empty for older registrations.
     #[serde(default)]
     pub last_seen: String,
+    /// Idle wakes since the latest prompt typed by a person.
+    #[serde(default)]
+    pub wake_count: u32,
     /// Whether the session has ended.
     pub ended: bool,
 }
@@ -112,6 +115,9 @@ pub struct LogEvent {
     pub state: MailState,
 }
 
+/// Wakes allowed per Claude session between prompts a person typed.
+pub const WAKE_LIMIT: u32 = 10;
+
 /// File store rooted at an explicitly supplied home directory.
 ///
 /// Target locks cover queues and claims together. Log and session locks have
@@ -145,10 +151,110 @@ impl Store {
     pub fn register(&self, session: &Session) -> Result<()> {
         validate_sid(&session.sid)?;
         let _lock = lock(&self.home.join("sessions/lock"))?;
+        let mut session = session.clone();
+        if let Some(current) = self.read_session(&session.sid)? {
+            session.wake_count = current.wake_count;
+        }
         replace(
             &self.session_path(&session.sid),
-            &serde_json::to_vec(session)?,
+            &serde_json::to_vec(&session)?,
         )
+    }
+
+    /// Read one session without changing its activity or wake count.
+    ///
+    /// # Errors
+    /// Returns an error for an invalid id or unreadable stored data.
+    pub fn session(&self, sid: &str) -> Result<Option<Session>> {
+        validate_sid(sid)?;
+        let _lock = lock(&self.home.join("sessions/lock"))?;
+        self.read_session(sid)
+    }
+
+    fn read_session(&self, sid: &str) -> Result<Option<Session>> {
+        match File::open(self.session_path(sid)) {
+            Ok(file) => Ok(Some(serde_json::from_reader(file)?)),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    /// Reset the wake guard after a person's prompt, preserving current metadata.
+    ///
+    /// # Errors
+    /// Returns an error for an invalid id or storage failure.
+    pub fn reset_wakes(&self, sid: &str) -> Result<()> {
+        self.update_wakes(sid, |_| 0)
+    }
+
+    /// Record one successful wake, preserving concurrent registration and activity.
+    ///
+    /// # Errors
+    /// Returns an error for an invalid id or storage failure.
+    pub fn record_wake(&self, sid: &str) -> Result<()> {
+        self.update_wakes(sid, |count| count.saturating_add(1))
+    }
+
+    fn update_wakes(&self, sid: &str, update: impl FnOnce(u32) -> u32) -> Result<()> {
+        validate_sid(sid)?;
+        let _lock = lock(&self.home.join("sessions/lock"))?;
+        if let Some(mut session) = self.read_session(sid)? {
+            session.wake_count = update(session.wake_count);
+            replace(&self.session_path(sid), &serde_json::to_vec(&session)?)?;
+        }
+        Ok(())
+    }
+
+    /// Acquire the session's watcher lock without waiting; None means already held.
+    ///
+    /// # Errors
+    /// Returns an error for an invalid id or failed lock operation.
+    pub fn watch_lock(&self, sid: &str) -> Result<Option<File>> {
+        validate_sid(sid)?;
+        // Serialize open/lock against cleanup so no waiter can lock an unlinked inode.
+        let _lock = lock(&self.home.join("sessions/lock"))?;
+        let file = private_options()
+            .truncate(false)
+            .read(true)
+            .write(true)
+            .open(self.watch_path(sid))?;
+        try_lock(file)
+    }
+
+    /// Whether a watcher currently holds this session's lock. Never creates it.
+    ///
+    /// # Errors
+    /// Returns an error for an invalid id or failed lock operation.
+    pub fn watching(&self, sid: &str) -> Result<bool> {
+        validate_sid(sid)?;
+        let _lock = lock(&self.home.join("sessions/lock"))?;
+        let file = match OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(self.watch_path(sid))
+        {
+            Ok(file) => file,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+            Err(error) => return Err(error.into()),
+        };
+        Ok(try_lock(file)?.is_none())
+    }
+
+    fn watch_path(&self, sid: &str) -> PathBuf {
+        self.home.join("sessions").join(format!("{sid}.watch.lock"))
+    }
+
+    // Caller holds sessions/lock, as does every watcher lock acquisition.
+    fn clean_watch_lock(&self, path: &Path) -> Result<()> {
+        let file = match OpenOptions::new().read(true).write(true).open(path) {
+            Ok(file) => file,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+            Err(error) => return Err(error.into()),
+        };
+        if let Some(_lock) = try_lock(file)? {
+            remove(path)?;
+        }
+        Ok(())
     }
 
     /// Update only the activity timestamp of an existing session under its lock.
@@ -190,7 +296,8 @@ impl Store {
     pub fn remove_session(&self, sid: &str) -> Result<()> {
         validate_sid(sid)?;
         let _lock = lock(&self.home.join("sessions/lock"))?;
-        remove(&self.session_path(sid))
+        remove(&self.session_path(sid))?;
+        self.clean_watch_lock(&self.watch_path(sid))
     }
 
     /// Read all sessions, including ended sessions, sorted by full id.
@@ -199,7 +306,27 @@ impl Store {
     /// Returns an error if stored session data cannot be read or decoded.
     pub fn sessions(&self) -> Result<Vec<Session>> {
         let _lock = lock(&self.home.join("sessions/lock"))?;
-        let mut sessions: Vec<Session> = json_paths(&self.home.join("sessions"), "json")?
+        Self::inspect_sessions(&self.home)
+    }
+
+    /// Read a session snapshot without creating directories or lock files.
+    ///
+    /// # Errors
+    /// Returns an error if an existing session cannot be read or decoded.
+    pub fn inspect_sessions(home: &Path) -> Result<Vec<Session>> {
+        let directory = home.join("sessions");
+        let paths = match json_paths(&directory, "json") {
+            Ok(paths) => paths,
+            Err(error)
+                if error
+                    .downcast_ref::<std::io::Error>()
+                    .is_some_and(|error| error.kind() == std::io::ErrorKind::NotFound) =>
+            {
+                return Ok(Vec::new())
+            }
+            Err(error) => return Err(error),
+        };
+        let mut sessions: Vec<Session> = paths
             .into_iter()
             .map(|path| Ok(serde_json::from_reader(File::open(path)?)?))
             .collect::<Result<_>>()?;
@@ -331,6 +458,18 @@ impl Store {
     /// # Errors
     /// Returns an error for invalid stored data or failed storage operations.
     pub fn sweep(&self, now: DateTime<Utc>) -> Result<()> {
+        {
+            let _lock = lock(&self.home.join("sessions/lock"))?;
+            for entry in fs::read_dir(self.home.join("sessions"))? {
+                let path = entry?.path();
+                if path
+                    .file_name()
+                    .is_some_and(|name| name.to_string_lossy().ends_with(".watch.lock"))
+                {
+                    self.clean_watch_lock(&path)?;
+                }
+            }
+        }
         let mut targets = BTreeSet::new();
         for path in json_paths(&self.home.join("queue"), "jsonl")? {
             targets.insert(file_stem(&path)?.to_owned());
@@ -594,6 +733,14 @@ fn lock(path: &Path) -> Result<File> {
         .open(path)?;
     file.lock()?;
     Ok(file)
+}
+
+fn try_lock(file: File) -> Result<Option<File>> {
+    match file.try_lock() {
+        Ok(()) => Ok(Some(file)),
+        Err(std::fs::TryLockError::WouldBlock) => Ok(None),
+        Err(std::fs::TryLockError::Error(error)) => Err(error.into()),
+    }
 }
 
 fn read_lines<T: DeserializeOwned>(path: &Path) -> Result<Vec<T>> {

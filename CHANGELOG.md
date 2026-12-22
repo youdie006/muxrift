@@ -1,11 +1,43 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 - 2026-12-22
 
-- README: the install section tells ChatGPT Pro subscribers about
-  `--with-prodex`, which was only mentioned in a table further down.
+- An idle Claude Code session in a terminal now wakes and starts a turn within
+  about a second of a message arriving; before, the message waited for your next
+  prompt. A busy session can get it after the command it is running. This uses
+  Claude Code's documented `asyncRewake` hooks. `claude -p`, desktop app and IDE
+  sessions are not woken.
+- A wake spends tokens, so a session wakes at most 10 times between prompts you
+  type; after that, mail waits as before. `muxrift install --no-wake --yes`
+  turns waking off.
+- Run `muxrift install --yes` once after upgrading: it adds three background
+  handlers to Claude Code's settings.
+- A new Claude Code or Codex session is told in one sentence that `muxrift`
+  exists and how to send with it. Before, an agent asked to "ask the web
+  session" could answer that it had no such tool. `claude -p` and SDK runs are
+  not told.
+- The note on every message no longer tells the receiver to leave "sending
+  messages" to its user, which made Codex ask before every answer. It now says
+  that answering with the reply command is fine and that messages to people are
+  not.
+- `muxrift install --codex-replies --yes` adds an optional Codex rule so replies
+  through `muxrift send` do not need command approval each time. Uninstall or
+  `install --no-codex-replies --yes` removes it if it is still unchanged.
+- `muxrift wiki`, `muxrift account` and `muxrift pro` pass commands through to
+  sessionwiki, swapdex and prodex, including help flags and exit status.
+- `muxrift doctor` checks hooks, tools and sessions without changing files.
+  `muxrift update` previews npm updates; `--yes` applies and verifies them,
+  leaving tools installed another way alone.
+- `muxrift send` says whether the message will wake the target.
+- Fixed: on macOS a hook running with a PATH that lacks `/bin` could see every
+  session as dead.
+- README: a new recording made with this version. The example folders are now
+  `backend` and `frontend`; `api` and `web` read as if they meant Claude's API and
+  Codex on the web.
 - README: a new picture of what is installed alongside, now with prodex, in
   which the message crosses the tear in the logo's X.
+- README: the install section tells ChatGPT Pro subscribers about
+  `--with-prodex`, which was only mentioned in a table further down.
 - README: says that Windows works through WSL2, with Claude Code and Codex
   inside WSL too. The limits only named macOS and Linux.
 

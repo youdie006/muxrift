@@ -96,7 +96,8 @@ fn macos_start(pid: u32) -> Option<u64> {
 
 #[cfg(target_os = "macos")]
 fn ps(pid: u32, fields: &str) -> Option<String> {
-    let output = std::process::Command::new("ps")
+    // By full path: without it, a PATH that lacks ps would make every session look dead.
+    let output = std::process::Command::new("/bin/ps")
         .args(["-o", fields, "-p", &pid.to_string()])
         .env("LC_ALL", "C")
         // Epoch seconds must not depend on the caller's timezone or DST offset.

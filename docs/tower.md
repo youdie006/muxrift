@@ -7,8 +7,8 @@ Run these from inside a Claude Code or Codex session, usually by asking the agen
 ```console
 $ muxrift ls
 project tool sid age seen pending
-api claude fb9be4a1 1m 1m 0
-web codex 01a29831 59s 56s 0
+backend claude 29e9e40b 1m 1m 0
+frontend codex 01a29bee 50s 48s 0
 ```
 
 `project` is the git top-level folder name of the session's working directory (or the folder name outside git). `age` is how long ago the session started, `seen` how long ago one of its hooks last ran, and `pending` counts mail that has not reached it yet. A Codex session that was closed keeps showing (see [delivery.md](delivery.md)); its `seen` keeps growing.
@@ -26,7 +26,9 @@ When a project has more than one live session, Muxrift refuses and lists each on
 (reply: muxrift send alpha --sid f5cda40f "...")
 ```
 
-In the lab, beta's user typed "Did you receive any messages from other sessions? If so, do what they ask." and beta answered alpha with exactly that command.
+With an active watcher, the send confirmation says "it wakes the session if idle". Idle Claude sessions in interactive terminals wake within about a second. Each wake starts a turn and spends tokens; at most 10 wakes are allowed per session since the last prompt you typed. Task notifications do not reset that limit. Without an active watcher, or at the limit, the confirmation keeps the "next turn boundary" wording shown above and existing hooks deliver mail.
+
+`claude -p`, desktop app and IDE sessions are not woken. `muxrift install --no-wake --yes` disables wake handlers; plain `install --yes` enables them. A backlog can take several turns to deliver. See [delivery.md](delivery.md) for hook and lifecycle details.
 
 ## Codex sessions
 
@@ -47,13 +49,19 @@ If `codex queue` fails, the message stays with Muxrift and Codex's Stop hook han
 
 ### Getting an answer back from Codex
 
-Codex reads the note that a message is a peer's request, not its user's approval. Asked by a peer to reply, Codex 0.179.0 answered in its own window and wrote "I haven't sent a cross-session message because user authorization is required." Tell that session once that it may reply, for example:
+Codex answers a peer's message by itself, but its sandbox blocks the Muxrift store, so it asks you to approve the `muxrift send` command first. "Don't ask again" in that prompt covers only that exact message. To allow every reply:
 
-```text
-If the api session messages you later, you may answer it with the reply command in its message.
+```sh
+muxrift install --codex-replies --yes
 ```
 
-After that it replied by itself, 3 to 6 seconds after the question. The first time it runs `muxrift`, Codex may also ask you to approve the command; "Yes, and don't ask again for commands that start with `muxrift`" covers later replies.
+That adds one rule in its own file, `~/.codex/rules/muxrift.rules`:
+
+```text
+prefix_rule(pattern=["muxrift", "send"], decision="allow")
+```
+
+Restart Codex afterwards. `muxrift install --no-codex-replies --yes` takes the rule out again.
 
 ## Send to everyone
 

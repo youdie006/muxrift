@@ -63,6 +63,7 @@ impl TestEnv {
 
     fn command(&self, mut command: Command) -> Command {
         command.env_remove("CODEX_THREAD_ID");
+        command.env_remove("CLAUDE_CODE_ENTRYPOINT");
         for name in ["HOME", "MUXRIFT_HOME", "CLAUDE_CONFIG_DIR", "CODEX_HOME"] {
             command.env(name, self.root.path().join(name));
         }
@@ -118,6 +119,7 @@ impl TestEnv {
             codex_home: None,
             started_at: Utc::now().to_rfc3339(),
             last_seen: String::new(),
+            wake_count: 0,
             ended: false,
         };
         let mail = Mail {
@@ -160,10 +162,51 @@ fn json_line(output: &Output) -> Value {
     serde_json::from_str(text).unwrap()
 }
 
+/// The text after the introduction every starting session gets, which must come first.
+fn after_intro(output: &Value) -> String {
+    assert_eq!(
+        output["hookSpecificOutput"]["hookEventName"],
+        "SessionStart"
+    );
+    let text = output["hookSpecificOutput"]["additionalContext"]
+        .as_str()
+        .unwrap();
+    let (intro, rest) = text.split_once("\n\n").unwrap_or((text, ""));
+    for part in [
+        "`muxrift`",
+        "`muxrift ls`",
+        "`muxrift send <project>",
+        "do not wait or poll",
+    ] {
+        assert!(intro.contains(part), "{intro}");
+    }
+    rest.to_owned()
+}
+
+#[test]
+fn scripted_sessions_are_not_told_about_the_command_but_still_get_mail() {
+    let env = TestEnv::new();
+    let start = |entrypoint: &str| {
+        env.command(cargo_bin_cmd!("muxrift"))
+            .env("CLAUDE_CODE_ENTRYPOINT", entrypoint)
+            .args(["hook", "--tool", "claude", "--event", "SessionStart"])
+            .write_stdin(env.fixture("session_start.json").to_string())
+            .output()
+            .unwrap()
+    };
+    assert!(start("sdk-cli").stdout.is_empty());
+    assert_eq!(after_intro(&json_line(&start("cli"))), "");
+    let items = vec![env.enqueue("For a scripted run")];
+    assert_eq!(
+        after_intro(&json_line(&start("sdk-cli"))),
+        envelope::batch(&items)
+    );
+}
+
 #[test]
 fn session_start_registers() {
     let env = TestEnv::new();
-    assert!(env.hook("session_start.json").stdout.is_empty());
+    assert_eq!(after_intro(&json_line(&env.hook("session_start.json"))), "");
     let session = env.target();
     assert_eq!(session.tool, Tool::Claude);
     assert_eq!(session.project, "project");
@@ -250,10 +293,7 @@ fn session_start_resumes_and_hands_over_mail() {
         output["hookSpecificOutput"]["hookEventName"],
         "SessionStart"
     );
-    assert_eq!(
-        output["hookSpecificOutput"]["additionalContext"],
-        envelope::batch(&items)
-    );
+    assert_eq!(after_intro(&output), envelope::batch(&items));
     let resumed = env.target();
     assert!(!resumed.ended);
     assert_ne!(resumed.pid, old.pid);
@@ -444,7 +484,6 @@ fn unset_muxrift_home_defaults_under_isolated_home() {
         .write_stdin(env.fixture("session_start.json").to_string())
         .assert()
         .success()
-        .stdout("")
         .stderr("");
     let store = Store::open(&env.root.path().join("HOME/.local/share/muxrift")).unwrap();
     assert_eq!(store.sessions().unwrap()[0].sid, SID);
@@ -491,12 +530,18 @@ fn claude_hook_batches_stay_below_the_context_limit_and_release_the_tail() {
             env.enqueue("Last"),
         ];
         let output = json_line(&env.hook(fixture));
-        let text = if fixture == "stop.json" {
-            &output["reason"]
-        } else {
-            &output["hookSpecificOutput"]["additionalContext"]
+        let text = match fixture {
+            "stop.json" => output["reason"].as_str().unwrap().to_owned(),
+            "session_start.json" => {
+                // Claude Code shows only a preview of hook output over 10,000 characters.
+                assert!(output.to_string().chars().count() < 10_000);
+                after_intro(&output)
+            }
+            _ => output["hookSpecificOutput"]["additionalContext"]
+                .as_str()
+                .unwrap()
+                .to_owned(),
         };
-        let text = text.as_str().unwrap();
         assert!(
             text.chars().count() < 9000,
             "{fixture}: {} characters",
@@ -556,12 +601,15 @@ fn claude_hooks_hand_over_an_oversized_first_mail_alone() {
             "{fixture}: oversized first mail was deferred"
         );
         let output = json_line(&output);
-        let text = if fixture == "stop.json" {
-            &output["reason"]
-        } else {
-            &output["hookSpecificOutput"]["additionalContext"]
+        let text = match fixture {
+            "stop.json" => output["reason"].as_str().unwrap().to_owned(),
+            "session_start.json" => after_intro(&output),
+            _ => output["hookSpecificOutput"]["additionalContext"]
+                .as_str()
+                .unwrap()
+                .to_owned(),
         };
-        assert_eq!(text, &envelope::batch(std::slice::from_ref(&first)));
+        assert_eq!(text, envelope::batch(std::slice::from_ref(&first)));
         let delivered: Vec<_> = env
             .events()
             .into_iter()
@@ -573,5 +621,37 @@ fn claude_hooks_hand_over_an_oversized_first_mail_alone() {
         let next = json_line(&env.hook("stop.json"));
         assert_eq!(next["reason"], envelope::batch(&[second]));
         assert_eq!(env.store().pending_count(SID).unwrap(), 0);
+    }
+}
+
+#[test]
+fn only_a_persons_prompt_resets_the_wake_count() {
+    let env = TestEnv::new();
+    env.hook("session_start.json");
+    for prompt in [
+        Some("<task-notification>done"),
+        Some("a typed prompt"),
+        None,
+    ] {
+        let path = env.home().join("sessions").join(format!("{SID}.json"));
+        let mut row: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        row["wake_count"] = 10.into();
+        fs::write(&path, row.to_string()).unwrap();
+        let mut input = env.fixture("user_prompt_submit.json");
+        input.as_object_mut().unwrap().remove("prompt");
+        if let Some(prompt) = prompt {
+            input["prompt"] = prompt.into();
+        }
+        let output = env.run("UserPromptSubmit", &input.to_string());
+        assert!(output.stderr.is_empty());
+        let saved: Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
+        assert_eq!(
+            saved["wake_count"],
+            if prompt.is_some_and(|p| p.starts_with("<task-notification>")) {
+                10
+            } else {
+                0
+            }
+        );
     }
 }

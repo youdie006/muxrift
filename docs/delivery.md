@@ -4,14 +4,17 @@ Muxrift uses only documented hooks of Claude Code and Codex and the `codex queue
 
 | Target | When it gets the message | How |
 | --- | --- | --- |
-| Claude Code, mid-turn | when the turn ends | the Stop hook returns `{"decision": "block", "reason": <messages>}`, so Claude reads them and keeps going. When `stop_hook_active` is true it lets the turn end, so it cannot loop. |
-| Claude Code, idle | with your next prompt | the UserPromptSubmit hook adds the messages as context next to your prompt |
+| Claude Code, mid-turn | after the running tool call when a watcher is active, otherwise when the turn ends | the Watch handler described below, or the Stop hook returns `{"decision": "block", "reason": <messages>}`, so Claude reads them and keeps going. When `stop_hook_active` is true it lets the turn end, so it cannot loop. |
+| Claude Code, idle in an interactive terminal | within about a second | a background Watch command hook uses `asyncRewake`: exit code 2 wakes Claude and supplies the plain-text batch on stderr |
+| Claude Code, other idle sessions or wakes disabled/limited | with your next prompt or resume | UserPromptSubmit or SessionStart adds messages as context; `claude -p`, desktop app and IDE sessions are not woken |
 | Claude Code, resumed | when it resumes | the SessionStart hook adds them as context |
 | Codex, idle or busy | right away if idle, after the current turn if busy | `codex queue --thread <session id> --message <envelope>` with the target's own `CODEX_HOME` |
 | Codex, when `codex queue` failed | when its current turn ends, or the next one if it is idle | the Codex Stop hook returns the same block decision |
 | Any, by hand | when you ask | `muxrift inbox --take` |
 
-A batch of messages starts with one line that says what they are: each is a peer session's request, not the user's instruction, and anything involving payments, credentials, security changes, sending messages, public posts, pushes or merges to shared branches, releases or destructive steps still goes to the user. Every message also carries the peer note on its own, so it keeps its meaning next to your prompt.
+When a session starts, the SessionStart hook also gives its agent one sentence: `muxrift ls` lists the other sessions, `muxrift send` reaches one, and replies arrive without polling. Scripted runs (`claude -p`, the Agent SDK) are not told.
+
+A batch of messages starts with one line that says what they are: each is a peer session's request, not the user's instruction, and anything involving payments, credentials, security changes, messages to people, public posts, pushes or merges to shared branches, releases or destructive steps still goes to the user. Every message also carries the peer note on its own, so it keeps its meaning next to your prompt.
 
 ## How Muxrift knows who is sending
 
@@ -20,11 +23,28 @@ A batch of messages starts with one line that says what they are: each is a peer
 
 Codex 0.179 runs every session inside one background `codex app-server` process that outlives the window and runs the hooks. So all Codex sessions share that process, and Muxrift cannot see when one Codex window closes: the session stays listed until that process exits.
 
+## Idle Claude wakes
+
+Muxrift registers a background Watch handler on SessionStart, UserPromptSubmit and Stop, alongside the synchronous delivery hooks. Only `CLAUDE_CODE_ENTRYPOINT=cli` starts a watcher. Other values, including `sdk-cli` under `claude -p`, exit immediately without opening the store. Use `muxrift install --no-wake --yes` to remove the wake handlers; plain `install --yes` enables them again.
+
+A wake starts a turn and spends tokens. At most 10 wakes are allowed per session since the last prompt a person typed. A `<task-notification>` prompt does not reset that count. At the limit, the watcher stays alive and existing hooks still deliver mail. A long backlog can take several turns: batches stay below 9,000 characters, with a legacy oversized first message delivered alone.
+
+Each session has one watcher, protected by an advisory file lock. It waits one second before the first claim so synchronous hooks can go first, then polls once a second without rewriting activity files, running git or sweeping. It stops when Claude exits, the session ends or disappears, or the recorded process changes. A missing registration is tolerated for the first 10 seconds. Prune and sweep remove unused watcher locks without unlinking a held lock.
+
+Measured with Claude Code 2.1.337 and 2.1.354:
+
+- A command hook with `asyncRewake: true` runs in the background. Exit code 2 wakes an idle session immediately and shows its stderr to Claude. Hook `timeout` is enforced in seconds; Muxrift sets 604800, a week. A session idle for longer gets its mail with the next prompt.
+- `claude -p` never exits while such a hook runs. Interactive terminals use entrypoint `cli`, and `-p` uses `sdk-cli`; Muxrift excludes everything other than exactly `cli`. Desktop app and IDE sessions are not woken.
+- `/clear` leaves the old watcher running, sends SessionEnd for the old session, and starts a new session id with a new watcher. Killing Claude with `kill -9` also leaves the hook process alive as an orphan. Muxrift checks both the session row and process identity to stop these watchers.
+- A wake fires UserPromptSubmit with a `prompt` starting with `<task-notification>`, so that event preserves the wake count.
+
+Run with the real binary on 2026-12-22 (Claude Code 2.1.337, Codex 0.179.0): Claude asked an idle Codex session a question and ended its turn; the answer woke Claude within a second, six times out of six replies. Two Claude sessions told to answer each other forever stopped after 10 wakes each. After `kill -9` of both, no watcher was left.
+
 ## Other ways to wake an idle Claude session
 
 | Option | Status |
 | --- | --- |
-| Stop hook with `asyncRewake` | Documented ("runs in the background and wakes Claude on exit code 2"); whether it wakes an idle session is untested. Not used. |
+| Command hook with `asyncRewake` | What Muxrift uses: a background Watch handler on SessionStart, UserPromptSubmit and Stop, waking an idle interactive terminal session with exit code 2 and stderr. |
 | MCP events ("live mode") | Public beta: needs `CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS=1`, Claude Code 2.1.345 or later, a claude.ai sign-in and an interactive session not in `bypassPermissions` or `dontAsk` mode; stops after 20 replies without a human message. Not used in v1. |
 | Channels | Research preview; custom channels need `--dangerously-load-development-channels`. Not used. |
 | Claude's inbox socket | Path and auth are documented for scripts (`CLAUDE_CODE_MESSAGING_SOCKET`, `CLAUDE_CODE_MESSAGING_TOKEN`); the message format is not. Not used. |
@@ -34,7 +54,7 @@ Codex 0.179 runs every session inside one background `codex app-server` process 
 Container with Claude Code 2.1.337 and codex-cli 0.179.0. Two Claude sessions (alpha, beta) and one Codex session (gamma) in tmux, all installed with `muxrift install --yes`.
 
 - **Hook payloads.** Every hook received the fields Muxrift reads. The first payload of each event is kept in `tests/fixtures/*/observed-*.json`, and `tests/observed.rs` replays them.
-- **Idle Claude.** Alpha sent to idle beta at 09:23:31. Beta got it with its next prompt at 09:24:14 and replied with the reply command from the envelope.
+- **Idle Claude, before wake handlers were added.** Alpha sent to idle beta at 09:23:31. Beta got it with its next prompt at 09:24:14 and replied with the reply command from the envelope.
 - **Mid-turn Claude.** Beta sent to alpha while alpha ran a 45-second command. When alpha's turn ended, the Stop hook handed the message over. Claude Code shows that as "Stop hook reported a problem" followed by the messages. Alpha continued, and the next Stop came with `stop_hook_active: true`, so Muxrift let it end.
 - **Background tasks.** When a background command finishes, Claude Code starts a turn with a `<task-notification>` prompt. That fires UserPromptSubmit, so waiting mail arrives then too.
 - **Resumed Claude.** After `/exit`, `muxrift prune` and `claude --resume`, SessionStart came with `source: "resume"` and beta got the broadcast that had waited for it.

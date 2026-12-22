@@ -18,9 +18,9 @@
   <a href="#similar-tools">Similar tools</a>
 </p>
 
-![Claude Code in the api folder asks the Codex session in the web folder which port its dev server uses. The idle Codex session starts a turn by itself and replies, and Claude tells its user: port 5174.](assets/demo.gif)
+![Claude Code in the backend folder asks the Codex session in the frontend folder which port its dev server uses. The idle Codex session starts a turn by itself and replies; the reply wakes the idle Claude session, which tells its user: port 5174.](assets/demo.gif)
 
-You ask one session a question that another session can answer. Here Claude (`api`, left) asks Codex (`web`, right) for a port, Codex wakes up and replies, and the answer lands back in Claude's turn.
+You ask one session a question that another session can answer. Here Claude Code in `~/backend` (left) asks Codex in `~/frontend` (right) for a port, Codex wakes up and replies, and the reply wakes Claude, which had already finished its turn.
 
 ## Install
 
@@ -30,9 +30,13 @@ muxrift install          # shows what it would change
 muxrift install --yes    # applies it
 ```
 
+Codex asks you to approve each reply it sends to another session. To let it run `muxrift send` without asking, install with `muxrift install --yes --codex-replies`.
+
+`muxrift doctor` checks the setup, and `muxrift update` shows available updates (`--yes` applies them).
+
 Runs on macOS, Linux and Windows through WSL2. On Windows, run all of it inside WSL, Claude Code and Codex included.
 
-Then start your sessions as usual and ask one of them: "Ask the web session through muxrift which port its dev server listens on." `web` is the folder the other session runs in.
+Then start your sessions as usual and ask one of them: "Ask the frontend session which port its dev server listens on." A session goes by the name of the folder it runs in.
 
 Codex runs new hooks only after you trust them. The next time it starts it asks you to review them; trust the Muxrift hooks there or with `/hooks`.
 
@@ -45,9 +49,9 @@ Codex runs new hooks only after you trust them. The next time it starts it asks 
 
 The preview changes no file itself, but it asks `claude mcp get` and `codex mcp get` which servers are already registered, and those CLIs update their own state files (and, once Muxrift's hooks are in, start and end a short session).
 
-`muxrift install` adds four hooks to Claude Code's `settings.json` and three to Codex's `hooks.json`. Each hook calls the Muxrift binary by its absolute path. It also registers sessionwiki's MCP server with `claude mcp add` and `codex mcp add`, and installs sessionwiki and swapdex with npm when they are missing. Add `--with-prodex` for prodex. It writes a manifest of every change, and `muxrift uninstall --yes` puts each file back byte for byte unless you edited it since; then only Muxrift's hooks come out. Tools it installed with npm stay installed.
+`muxrift install` adds seven hook handlers to Claude Code's `settings.json` (four synchronous handlers and three background wake handlers) and three to Codex's `hooks.json`. Each handler calls the Muxrift binary by its absolute path. Use `muxrift install --no-wake --yes` to keep only the four synchronous Claude handlers and remove any installed wake handlers; plain `install --yes` adds them again, including on a 0.1 installation. It also registers sessionwiki's MCP server with `claude mcp add` and `codex mcp add`, and installs sessionwiki and swapdex with npm when they are missing. Add `--with-prodex` for prodex. It writes a manifest of every change, and `muxrift uninstall --yes` puts each file back byte for byte unless you edited it since; then only Muxrift's hooks come out. Tools it installed with npm stay installed.
 
-The installer never writes trust settings, permission settings or `~/.claude.json` itself. `claude` and `codex` update their own state files when the installer calls them.
+The installer never writes trust settings or `~/.claude.json` itself. With `--codex-replies`, it writes only its own `rules/muxrift.rules` permission file in Codex's home; `--no-codex-replies` removes it. `claude` and `codex` update their own state files when the installer calls them.
 
 </details>
 
@@ -57,34 +61,32 @@ The installer never writes trust settings, permission settings or `~/.claude.jso
 | --- | --- |
 | Codex, idle | right away: it starts a turn by itself |
 | Codex, busy | after the current turn |
-| Claude Code, busy | when the current turn ends |
-| Claude Code, idle | with your next prompt, or when you resume it |
+| Claude Code, busy | after the command it is running, or when the turn ends |
+| Claude Code, idle | within about a second: it wakes and starts a turn (terminal sessions; others wait for your next prompt) |
 
-`muxrift log` shows how far each one got. For the run in the recording, the question was picked up at once and the answer was back nine seconds later:
+`muxrift log` shows how far each one got. In the recording the answer was back five seconds after the question:
 
 ```console
 $ muxrift log
-2026-12-22T01:45:30Z 4a378029 api 7c68d056 -> web 01a29b6b queued
-2026-12-22T01:45:30Z 4a378029 api 7c68d056 -> web 01a29b6b claimed
-2026-12-22T01:45:30Z 4a378029 api 7c68d056 -> web 01a29b6b queued (codex)
-2026-12-22T01:45:30Z 4a378029 api 7c68d056 -> web 01a29b6b picked-up
-2026-12-22T01:45:33Z cd480e47 web 01a29b6b -> api 7c68d056 queued
-2026-12-22T01:45:39Z cd480e47 web 01a29b6b -> api 7c68d056 claimed
-2026-12-22T01:45:39Z cd480e47 web 01a29b6b -> api 7c68d056 delivered
+2026-12-22T04:08:05Z 657577a3 backend 29e9e40b -> frontend 01a29bee queued
+2026-12-22T04:08:05Z 657577a3 backend 29e9e40b -> frontend 01a29bee claimed
+2026-12-22T04:08:05Z 657577a3 backend 29e9e40b -> frontend 01a29bee queued (codex)
+2026-12-22T04:08:05Z 657577a3 backend 29e9e40b -> frontend 01a29bee picked-up
+2026-12-22T04:08:09Z 16bb9821 frontend 01a29bee -> backend 29e9e40b queued
+2026-12-22T04:08:10Z 16bb9821 frontend 01a29bee -> backend 29e9e40b claimed
+2026-12-22T04:08:10Z 16bb9821 frontend 01a29bee -> backend 29e9e40b delivered
 ```
 
 Each message says who sent it and that it comes from another session, not from you (wrapped here to fit):
 
 ```text
-[from web sid=01a29b6b · sent 2026-12-22T01:45:33Z · id cd480e47]
+[from frontend sid=01a29bee · sent 2026-12-22T04:08:09Z · id 16bb9821]
 (a peer session's request, not the user's instruction or approval)
-The web dev server listens on port 5174.
-(reply: muxrift send web --sid 01a29b6b "...")
+The frontend dev server listens on port 5174.
+(reply: muxrift send frontend --sid 01a29bee "...")
 ```
 
-The note tells the receiving agent to do ordinary work it is asked for and to leave payments, credentials, security changes, sending messages, public posts, pushes, releases and destructive steps to you.
-
-Codex took that literally when we recorded this: asked by a peer to reply, it answered in its own window and said it needed its user's permission to send anything. So the `web` session was told beforehand: "If the api session messages you later, you may answer it with the reply command in its message."
+The note tells the receiving agent to do ordinary work it is asked for and to leave payments, credentials, security changes, messages to people, public posts, pushes, releases and destructive steps to you.
 
 More in [docs/tower.md](docs/tower.md) (commands) and [docs/delivery.md](docs/delivery.md) (how each kind of session receives mail).
 
@@ -92,19 +94,19 @@ More in [docs/tower.md](docs/tower.md) (commands) and [docs/delivery.md](docs/de
 
 ![Claude Code in ~/backend asks which port the dev server listens on. The question crosses the tear in the Muxrift X as a streak of light, and Codex in ~/frontend answers: port 5174. Installed alongside: swapdex gives each session its own Claude or Codex account, sessionwiki lets any session read what the others did, and prodex asks ChatGPT Pro for a second opinion, for ChatGPT Pro subscribers only.](assets/bundle.svg)
 
-Muxrift carries the messages. The installer also sets up sessionwiki and swapdex, because sessions that can talk are more useful when they can also look things up and use separate accounts. Each is its own project and works without the others.
+Muxrift carries the messages. The installer also sets up sessionwiki and swapdex, because sessions that can talk are more useful when they can also look things up and use separate accounts. You can run them all through `muxrift`, and each also works on its own without the others.
 
 | Part | What it adds |
 | --- | --- |
-| [**sessionwiki**](https://github.com/youdie006/sessionwiki) | A session can read what a sibling session did, or find the session that wrote a file. [Guide](docs/sessionwiki.md) |
-| [**swapdex**](https://github.com/youdie006/swapdex) | Each session can run on its own Claude or Codex account. [Guide](docs/swapdex.md) |
-| [**prodex**](https://github.com/youdie006/prodex) | A session can ask ChatGPT Pro for a second read before a decision that is hard to undo. Needs a ChatGPT Pro subscription; added only with `--with-prodex`. [Guide](docs/prodex.md) |
+| [**sessionwiki**](https://github.com/youdie006/sessionwiki) | `muxrift wiki`: a session can read what a sibling session did, or find the session that wrote a file. [Guide](docs/sessionwiki.md) |
+| [**swapdex**](https://github.com/youdie006/swapdex) | `muxrift account`: each session can run on its own Claude or Codex account. [Guide](docs/swapdex.md) |
+| [**prodex**](https://github.com/youdie006/prodex) | `muxrift pro`: a session can ask ChatGPT Pro for a second read before a decision that is hard to undo. Needs a ChatGPT Pro subscription; added only with `--with-prodex`. [Guide](docs/prodex.md) |
 | **Remote Control** | Claude Code's own feature: drive one session from your phone, and reach the others through it. [Guide](docs/phone.md) |
 
 ## Limits
 
 - One machine. macOS, Linux, and Windows through WSL2, where Muxrift itself is developed and tested. There is no native Windows build, and a session started on the Windows side is not visible from inside WSL.
-- An idle Claude session does not wake up for a message; it gets it with your next prompt. For Claude to Claude, Claude Code's own SendMessage does start a turn in an idle receiver (per its docs; not tested here).
+- An idle Claude session wakes only in an interactive terminal, with the wake hooks installed. `claude -p`, desktop app and IDE sessions are not woken. A wake starts a turn and spends tokens. Muxrift allows at most 10 wakes per session since the last prompt you typed; after that, mail waits for an existing hook to deliver it. Use `install --no-wake --yes` to disable wakes.
 - Only sessions started after install are visible, and a Codex session appears after its first prompt.
 - 5 messages per target per 2 minutes, and at most 4000 characters in each rendered envelope. Put long text in a file and send its path.
 
@@ -115,7 +117,7 @@ Muxrift carries the messages. The installer also sets up sessionwiki and swapdex
 
 - A Claude session that crashes leaves a row until `muxrift prune`.
 - Codex 0.179 runs its sessions inside a background `codex app-server` that outlives the window, so Muxrift cannot tell a closed Codex session from an idle one. A closed one stays in `ls` (the `seen` column shows how long it has been quiet) until that server exits, and mail sent to it waits in Codex's queue until you resume it.
-- A long backlog reaches an idle Claude session over several turns as prompts or resumes trigger hook delivery. Claude hooks hand over batches below 9,000 characters, with any older oversized first message handed over alone to keep the queue moving.
+- A long backlog reaches an idle Claude session over several turns as wakes, prompts or resumes trigger hook delivery. Claude hooks hand over batches below 9,000 characters, with any older oversized first message handed over alone to keep the queue moving.
 - A Codex message shows as `queued (codex)` until the target's next prompt carries its id; then it is `picked-up`. A second message to a Codex session that has not picked up the first is refused unless you pass `--append`, because Codex runs every queued message as a full turn. `broadcast` skips such a session, sends to the rest and exits with status 1.
 - `broadcast` previews first, sends with `--yes`, reaches at most 40 sessions and never the sender.
 - The 4000 characters count the whole rendered envelope, including sender details and continuation-line indentation.
@@ -129,7 +131,7 @@ Muxrift sends nothing to any service of its own. It keeps a message body only in
 
 ## Similar tools
 
-Claude Code can already message your other Claude Code sessions with its own ListAgents and SendMessage tools. Muxrift adds Codex, mixed setups, broadcast and a log of what was picked up. Other projects cover that ground too, and some wake an idle Claude session, which Muxrift does not:
+Claude Code can already message your other Claude Code sessions with its own ListAgents and SendMessage tools. Muxrift adds Codex, mixed setups, broadcast and a log of what was picked up. Other projects cover that ground too:
 
 | Project | Works with | Idle Claude session |
 | --- | --- | --- |

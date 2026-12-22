@@ -92,6 +92,7 @@ impl Agent {
                 codex_home: None,
                 started_at: String::new(),
                 last_seen: String::new(),
+                wake_count: 0,
                 ended: false,
             },
         };
@@ -1226,4 +1227,31 @@ fn send_and_broadcast_reject_newline_expansion() {
     }
     assert_eq!(env.store().pending_count(&target.session.sid).unwrap(), 0);
     assert!(events(&env).is_empty());
+}
+
+#[test]
+fn send_describes_waking_only_with_a_held_watch_lock_and_available_wakes() {
+    let env = TestEnv::new();
+    let mut sender = Agent::new(&env, "sender00-full", "api", "claude");
+    let target = Agent::new(&env, "target00-full", "web", "claude");
+    let path = env.home().join("sessions/target00-full.watch.lock");
+    let lock = fs::File::create(&path).unwrap();
+    lock.lock().unwrap();
+    assert!(sender
+        .run(&["send", "web", "Wake"])
+        .success()
+        .contains("it wakes the session if idle"));
+    let row_path = env.home().join("sessions/target00-full.json");
+    let mut row = serde_json::to_value(&target.session).unwrap();
+    row["wake_count"] = serde_json::json!(10);
+    fs::write(&row_path, row.to_string()).unwrap();
+    assert!(sender
+        .run(&["send", "web", "At limit"])
+        .success()
+        .contains("next turn boundary"));
+    drop(lock);
+    assert!(sender
+        .run(&["send", "web", "No watcher"])
+        .success()
+        .contains("next turn boundary"));
 }

@@ -38,6 +38,7 @@ fn queue_timeout_requeues_reaps_child_and_releases_lock() {
         codex_home: Some(env.root.path().join("CODEX_HOME")),
         started_at: Utc::now().to_rfc3339(),
         last_seen: String::new(),
+        wake_count: 0,
         ended: false,
     };
     let mail = Mail {
