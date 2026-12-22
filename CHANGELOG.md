@@ -4,6 +4,7 @@
 
 - README: the install section tells ChatGPT Pro subscribers about
   `--with-prodex`, which was only mentioned in a table further down.
+- README: a simpler picture of what is installed alongside, now with prodex.
 - README: says that Windows works through WSL2, with Claude Code and Codex
   inside WSL too. The limits only named macOS and Linux.
 
