@@ -7,21 +7,39 @@ use chrono::Utc;
 
 use crate::{
     activity::{age, seen_at},
+    liveness,
     store::{Session, Store, Tool},
 };
 
 /// Resolve a project and optional full-id prefix among sessions not marked ended.
+///
+/// Running sessions win over ones that died without a SessionEnd. When every match is
+/// dead, the most recently seen one is returned for the caller to report as not running.
 ///
 /// # Errors
 /// Returns an error listing live projects when there is no match, or candidate
 /// short ids and tools when ambiguous. Storage errors are propagated.
 pub fn resolve(store: &Store, project: &str, sid_prefix: Option<&str>) -> Result<Session> {
     let sessions: Vec<_> = store.sessions()?.into_iter().filter(|s| !s.ended).collect();
-    let mut candidates = sessions.iter().filter(|s| {
+    let (live, dead): (Vec<_>, Vec<_>) = sessions
+        .iter()
+        .partition(|s| liveness::alive(s.pid, s.start));
+    let matches = |s: &&Session| {
         s.project == project && sid_prefix.is_none_or(|prefix| s.sid.starts_with(prefix))
-    });
-    let Some(first) = candidates.next() else {
-        let projects = sessions
+    };
+    let candidates: Vec<_> = live.iter().copied().filter(matches).collect();
+    if candidates.is_empty() {
+        let latest = dead
+            .into_iter()
+            .filter(matches)
+            .map(|s| Ok((seen_at(s)?, s)))
+            .collect::<Result<Vec<_>>>()?
+            .into_iter()
+            .max_by_key(|(seen, _)| *seen);
+        if let Some((_, session)) = latest {
+            return Ok(session.clone());
+        }
+        let projects = live
             .iter()
             .map(|s| s.project.as_str())
             .collect::<BTreeSet<_>>()
@@ -37,8 +55,7 @@ pub fn resolve(store: &Store, project: &str, sid_prefix: Option<&str>) -> Result
             "no live session for project {project} with sid prefix {}; live projects: {projects}",
             sid_prefix.unwrap_or("(any)")
         );
-    };
-    let candidates: Vec<_> = std::iter::once(first).chain(candidates).collect();
+    }
     if candidates.len() > 1 {
         let now = Utc::now();
         let mut candidates = candidates
@@ -63,5 +80,5 @@ pub fn resolve(store: &Store, project: &str, sid_prefix: Option<&str>) -> Result
             .join(", ");
         bail!("ambiguous project {project}; candidates: {listed}; select with --sid");
     }
-    Ok(first.clone())
+    Ok(candidates[0].clone())
 }

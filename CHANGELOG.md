@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Fixed: `muxrift send <project>` refused with "ambiguous project" when an older
+  session of the same project had closed without a SessionEnd (Codex sessions
+  never send one), although `muxrift ls` showed only one. Dead sessions no longer
+  count as candidates or appear in the "live projects" hint; if every match is
+  dead, `send` says the latest one is not running.
 - README: a "Similar tools" section names agmsg, ACC, agent-msg, agent-send,
   MCP Agent Mail and claude-peers, and says that agmsg, agent-msg, agent-send
   and ACC (experimental live delivery) wake an idle Claude session when mail

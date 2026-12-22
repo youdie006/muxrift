@@ -64,13 +64,15 @@ impl TestEnv {
     }
 
     fn session(&self, sid: &str, project: &str, tool: Tool) -> Session {
+        // The test's own parent process stands in for a running agent.
+        let (pid, start, _) = liveness::ancestors().swap_remove(0);
         Session {
             sid: sid.into(),
             tool,
             project: project.into(),
             cwd: self.root.path().join(project),
-            pid: std::process::id(),
-            start: 0,
+            pid,
+            start,
             codex_home: Some(self.root.path().join("CODEX_HOME")),
             started_at: now().to_rfc3339(),
             last_seen: String::new(),
@@ -173,6 +175,45 @@ fn ambiguous_project_is_refused() {
     for candidate in ["aaaaaaaa", "claude", "bbbbbbbb", "codex"] {
         assert!(error.contains(candidate), "{error}");
     }
+}
+
+#[test]
+fn dead_sessions_do_not_make_a_project_ambiguous() {
+    let env = TestEnv::new();
+    let store = env.store();
+    let live = env.session("aaaaaaaa-live", "api", Tool::Codex);
+    store.register(&live).unwrap();
+    for (sid, project) in [("bbbbbbbb-dead", "api"), ("cccccccc-dead", "closed")] {
+        let mut dead = env.session(sid, project, Tool::Codex);
+        dead.start = live.start + 1;
+        store.register(&dead).unwrap();
+    }
+    assert_eq!(address::resolve(&store, "api", None).unwrap(), live);
+    let error = address::resolve(&store, "missing", None)
+        .unwrap_err()
+        .to_string();
+    assert!(!error.contains("closed"), "{error}");
+}
+
+#[test]
+fn a_target_with_only_dead_sessions_resolves_to_the_latest_one() {
+    // send then reports it as not running, instead of asking to choose between dead sessions.
+    let env = TestEnv::new();
+    let store = env.store();
+    for (sid, started) in [
+        ("aaaaaaaa-old", "2026-12-21T07:00:00Z"),
+        ("bbbbbbbb-new", "2026-12-21T08:00:00Z"),
+        ("cccccccc-mid", "2026-12-21T07:30:00Z"),
+    ] {
+        let mut dead = env.session(sid, "api", Tool::Codex);
+        dead.start += 1;
+        dead.started_at = started.into();
+        store.register(&dead).unwrap();
+    }
+    assert_eq!(
+        address::resolve(&store, "api", None).unwrap().sid,
+        "bbbbbbbb-new"
+    );
 }
 
 #[test]
