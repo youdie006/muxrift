@@ -15,7 +15,7 @@ use muxrift::{
 };
 
 /// What a starting session is told, so its agent knows the command exists.
-pub const INTRO: &str = "Other Claude Code and Codex sessions on this machine can be reached with the shell command `muxrift`: `muxrift ls` lists them by project folder (Codex sessions too, which ListAgents does not show), and `muxrift send <project> \"<message>\"` sends to one. A reply is delivered to you when it arrives; do not wait or poll for it.";
+pub const INTRO: &str = "Other Claude Code and Codex sessions on this machine can be reached with the shell command `muxrift`: `muxrift ls` lists them by project folder (Codex sessions too, which ListAgents does not show), and `muxrift send <project> \"<message>\"` sends to one. A reply is delivered to you when it arrives; do not wait or poll for it. The user installed this so that sessions can ask and answer each other: when one asks you something, answer it with the reply command in its message.";
 
 /// Hook output that adds context for the model, in the form Claude Code and Codex share.
 pub fn context(event: &str, text: &str) -> String {

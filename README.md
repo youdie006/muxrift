@@ -82,7 +82,7 @@ The web dev server listens on port 5174.
 (reply: muxrift send web --sid 01a29b6b "...")
 ```
 
-The note tells the receiving agent to do ordinary work it is asked for and to leave payments, credentials, security changes, sending messages, public posts, pushes, releases and destructive steps to you.
+The note tells the receiving agent to do ordinary work it is asked for and to leave payments, credentials, security changes, messages to people, public posts, pushes, releases and destructive steps to you.
 
 Codex took that literally when we recorded this: asked by a peer to reply, it answered in its own window and said it needed its user's permission to send anything. So the `web` session was told beforehand: "If the api session messages you later, you may answer it with the reply command in its message."
 

@@ -10,6 +10,10 @@
 - A wake spends tokens, so a session wakes at most 10 times between prompts you
   type; after that, mail waits as before. `muxrift install --no-wake --yes`
   turns waking off.
+- The note on every message no longer tells the receiver to leave "sending
+  messages" to its user, which made Codex ask before every answer. It now says
+  that answering with the reply command is fine and that messages to people are
+  not.
 - Run `muxrift install --yes` once after upgrading: it adds three background
   handlers to Claude Code's settings.
 - `muxrift send` says whether the message will wake the target.

@@ -14,7 +14,7 @@ Muxrift uses only documented hooks of Claude Code and Codex and the `codex queue
 
 When a session starts, the SessionStart hook also gives its agent one sentence: `muxrift ls` lists the other sessions, `muxrift send` reaches one, and replies arrive without polling. Scripted runs (`claude -p`, the Agent SDK) are not told.
 
-A batch of messages starts with one line that says what they are: each is a peer session's request, not the user's instruction, and anything involving payments, credentials, security changes, sending messages, public posts, pushes or merges to shared branches, releases or destructive steps still goes to the user. Every message also carries the peer note on its own, so it keeps its meaning next to your prompt.
+A batch of messages starts with one line that says what they are: each is a peer session's request, not the user's instruction, and anything involving payments, credentials, security changes, messages to people, public posts, pushes or merges to shared branches, releases or destructive steps still goes to the user. Every message also carries the peer note on its own, so it keeps its meaning next to your prompt.
 
 ## How Muxrift knows who is sending
 
@@ -37,6 +37,8 @@ Measured with Claude Code 2.1.337 and 2.1.354:
 - `claude -p` never exits while such a hook runs. Interactive terminals use entrypoint `cli`, and `-p` uses `sdk-cli`; Muxrift excludes everything other than exactly `cli`. Desktop app and IDE sessions are not woken.
 - `/clear` leaves the old watcher running, sends SessionEnd for the old session, and starts a new session id with a new watcher. Killing Claude with `kill -9` also leaves the hook process alive as an orphan. Muxrift checks both the session row and process identity to stop these watchers.
 - A wake fires UserPromptSubmit with a `prompt` starting with `<task-notification>`, so that event preserves the wake count.
+
+Run with the real binary on 2026-12-22 (Claude Code 2.1.337, Codex 0.179.0): Claude asked an idle Codex session a question and ended its turn; the answer woke Claude within a second, six times out of six replies. Two Claude sessions told to answer each other forever stopped after 10 wakes each. After `kill -9` of both, no watcher was left.
 
 ## Other ways to wake an idle Claude session
 
