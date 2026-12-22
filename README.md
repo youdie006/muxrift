@@ -34,6 +34,8 @@ Then start your sessions as usual and ask one of them: "Ask the web session thro
 
 Codex runs new hooks only after you trust them. The next time it starts it asks you to review them; trust the Muxrift hooks there or with `/hooks`.
 
+**ChatGPT Pro subscriber?** Use `muxrift install --yes --with-prodex` instead. It adds [prodex](https://github.com/youdie006/prodex), so your Claude Code and Codex sessions can put a hard question to ChatGPT Pro and work with the answer. You sign in once in a browser window it opens; the [guide](docs/prodex.md) has the three setup commands.
+
 <details>
 <summary><b>What the installer changes, and how to undo it</b></summary>
 
@@ -94,7 +96,7 @@ Muxrift carries the messages. The installer also sets up sessionwiki and swapdex
 | --- | --- |
 | [**sessionwiki**](https://github.com/youdie006/sessionwiki) | A session can read what a sibling session did, or find the session that wrote a file. [Guide](docs/sessionwiki.md) |
 | [**swapdex**](https://github.com/youdie006/swapdex) | Each session can run on its own Claude or Codex account. [Guide](docs/swapdex.md) |
-| [**prodex**](https://github.com/youdie006/prodex) | A session can ask ChatGPT Pro for a second read. For Pro subscribers, only with `--with-prodex`. [Guide](docs/prodex.md) |
+| [**prodex**](https://github.com/youdie006/prodex) | A session can ask ChatGPT Pro for a second read before a decision that is hard to undo. Needs a ChatGPT Pro subscription; added only with `--with-prodex`. [Guide](docs/prodex.md) |
 | **Remote Control** | Claude Code's own feature: drive one session from your phone, and reach the others through it. [Guide](docs/phone.md) |
 
 ## Limits
