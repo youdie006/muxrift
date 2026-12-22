@@ -18,7 +18,7 @@
   <a href="#similar-tools">Similar tools</a>
 </p>
 
-![Claude Code in the backend folder asks the Codex session in the frontend folder which port its dev server uses. The idle Codex session starts a turn by itself and replies; the reply wakes the idle Claude session, which tells its user: port 5174.](assets/demo.gif)
+![Two windows, Claude Code in ~/backend on the left and Codex in ~/frontend on the right. You ask Claude Code which port the frontend dev server listens on. Claude Code sends the question to Codex. Codex wakes up and replies. The reply wakes Claude Code, which tells you: port 5174.](assets/demo.gif)
 
 You ask one session a question that another session can answer. Here Claude Code in `~/backend` (left) asks Codex in `~/frontend` (right) for a port, Codex wakes up and replies, and the reply wakes Claude, which had already finished its turn.
 
@@ -64,20 +64,20 @@ The installer never writes trust settings or `~/.claude.json` itself. With `--co
 | Claude Code, busy | after the command it is running, or when the turn ends |
 | Claude Code, idle | within about a second: it wakes and starts a turn (terminal sessions; others wait for your next prompt) |
 
-`muxrift log` shows how far each one got. In the recording the answer was back five seconds after the question:
+`muxrift log` shows how far each one got. In the recording the answer was back four seconds after the question:
 
 ```console
 $ muxrift log
-2026-12-22T04:08:05Z 657577a3 backend 29e9e40b -> frontend 01a29bee queued
-2026-12-22T04:08:05Z 657577a3 backend 29e9e40b -> frontend 01a29bee claimed
-2026-12-22T04:08:05Z 657577a3 backend 29e9e40b -> frontend 01a29bee queued (codex)
-2026-12-22T04:08:05Z 657577a3 backend 29e9e40b -> frontend 01a29bee picked-up
-2026-12-22T04:08:09Z 16bb9821 frontend 01a29bee -> backend 29e9e40b queued
-2026-12-22T04:08:10Z 16bb9821 frontend 01a29bee -> backend 29e9e40b claimed
-2026-12-22T04:08:10Z 16bb9821 frontend 01a29bee -> backend 29e9e40b delivered
+2026-12-22T04:35:45Z b58f54bc backend 56c1c346 -> frontend 01a29c07 queued
+2026-12-22T04:35:45Z b58f54bc backend 56c1c346 -> frontend 01a29c07 claimed
+2026-12-22T04:35:45Z b58f54bc backend 56c1c346 -> frontend 01a29c07 queued (codex)
+2026-12-22T04:35:45Z b58f54bc backend 56c1c346 -> frontend 01a29c07 picked-up
+2026-12-22T04:35:48Z c1fd99f3 frontend 01a29c07 -> backend 56c1c346 queued
+2026-12-22T04:35:49Z c1fd99f3 frontend 01a29c07 -> backend 56c1c346 claimed
+2026-12-22T04:35:49Z c1fd99f3 frontend 01a29c07 -> backend 56c1c346 delivered
 ```
 
-Each message says who sent it and that it comes from another session, not from you (wrapped here to fit):
+Each message says who sent it and that it comes from another session, not from you. This one is from an earlier run, wrapped to fit:
 
 ```text
 [from frontend sid=01a29bee · sent 2026-12-22T04:08:09Z · id 16bb9821]
