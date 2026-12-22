@@ -7,8 +7,8 @@ Run these from inside a Claude Code or Codex session, usually by asking the agen
 ```console
 $ muxrift ls
 project tool sid age seen pending
-api claude fb9be4a1 1m 1m 0
-web codex 01a29831 59s 56s 0
+backend claude 29e9e40b 1m 1m 0
+frontend codex 01a29bee 50s 48s 0
 ```
 
 `project` is the git top-level folder name of the session's working directory (or the folder name outside git). `age` is how long ago the session started, `seen` how long ago one of its hooks last ran, and `pending` counts mail that has not reached it yet. A Codex session that was closed keeps showing (see [delivery.md](delivery.md)); its `seen` keeps growing.

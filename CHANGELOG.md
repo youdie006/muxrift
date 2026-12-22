@@ -31,7 +31,9 @@
 - `muxrift send` says whether the message will wake the target.
 - Fixed: on macOS a hook running with a PATH that lacks `/bin` could see every
   session as dead.
-- README: a new recording made with this version.
+- README: a new recording made with this version. The example folders are now
+  `backend` and `frontend`; `api` and `web` read as if they meant Claude's API and
+  Codex on the web.
 - README: a new picture of what is installed alongside, now with prodex, in
   which the message crosses the tear in the logo's X.
 - README: the install section tells ChatGPT Pro subscribers about
