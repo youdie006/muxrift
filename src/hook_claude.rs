@@ -1,9 +1,6 @@
 //! Claude Code registration and mail delivery at documented hook boundaries.
 
-use std::{
-    io::{self, Write},
-    path::PathBuf,
-};
+use std::{io, path::PathBuf};
 
 use anyhow::{ensure, Context, Result};
 use muxrift::{
@@ -21,6 +18,7 @@ struct HookInput {
     hook_event_name: String,
     #[serde(default)]
     stop_hook_active: bool,
+    prompt: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -66,7 +64,7 @@ pub fn run(tool: Option<&str>, event: Option<&str>) -> Result<()> {
         "hook event does not match input"
     );
     ensure!(!input.cwd.as_os_str().is_empty(), "cwd must not be empty");
-    let mut sessions = store.sessions()?;
+    let sessions = store.sessions()?;
     let known = sessions
         .iter()
         .find(|session| session.sid == input.session_id);
@@ -80,6 +78,7 @@ pub fn run(tool: Option<&str>, event: Option<&str>) -> Result<()> {
         codex_home: None,
         started_at: now.to_rfc3339(),
         last_seen: String::new(),
+        wake_count: 0,
         ended: false,
     });
     if known.is_none() || event == "SessionStart" {
@@ -93,8 +92,14 @@ pub fn run(tool: Option<&str>, event: Option<&str>) -> Result<()> {
     } else if let Err(error) = store.touch(&session.sid, now) {
         crate::hook_error(&format!("{error:#}"));
     }
-    sessions.retain(|registered| registered.sid != session.sid);
-    sessions.push(session.clone());
+    if event == "UserPromptSubmit"
+        && !input
+            .prompt
+            .as_deref()
+            .is_some_and(|prompt| prompt.starts_with("<task-notification>"))
+    {
+        store.reset_wakes(&session.sid)?;
+    }
 
     if event == "SessionEnd" {
         return Ok(());
@@ -102,46 +107,27 @@ pub fn run(tool: Option<&str>, event: Option<&str>) -> Result<()> {
     if event == "Stop" && (input.stop_hook_active || session.ended) {
         return Ok(());
     }
-    let mail = store.claim(&session.sid, now)?;
-    if mail.is_empty() {
-        return Ok(());
-    }
-    let mut count = 0;
-    let mut batch = String::new();
-    for end in 1..=mail.len() {
-        let candidate = hook_common::batch(mail[..end].to_vec(), &sessions, now);
-        let oversized = candidate.chars().count() >= 9000;
-        if oversized && count != 0 {
-            break;
-        }
-        count = end;
-        batch = candidate;
-        // Drain legacy oversized mail once so it cannot block the target's queue.
-        if oversized {
-            break;
-        }
-    }
-    let deferred: Vec<_> = mail[count..].iter().map(|mail| mail.id.clone()).collect();
-    store.release(&session.sid, &deferred, now)?;
-    let ids: Vec<_> = mail[..count].iter().map(|mail| mail.id.clone()).collect();
-    let response = if event == "Stop" {
-        HookOutput::Stop {
-            decision: "block",
-            reason: batch,
-        }
-    } else {
-        HookOutput::Context {
-            context: AdditionalContext {
-                hook_event_name: event,
-                additional_context: batch,
-            },
-        }
-    };
-    let line = serde_json::to_string(&response)?;
-    let mut stdout = io::stdout().lock();
-    if let Err(error) = writeln!(stdout, "{line}").and_then(|()| stdout.flush()) {
-        store.release(&session.sid, &ids, now)?;
-        return Err(error.into());
-    }
-    store.confirm(&session.sid, &ids, now)
+    hook_common::deliver(
+        &store,
+        &session.sid,
+        now,
+        |batch| {
+            let response = if event == "Stop" {
+                HookOutput::Stop {
+                    decision: "block",
+                    reason: batch,
+                }
+            } else {
+                HookOutput::Context {
+                    context: AdditionalContext {
+                        hook_event_name: event,
+                        additional_context: batch,
+                    },
+                }
+            };
+            Ok(serde_json::to_string(&response)?)
+        },
+        &mut io::stdout().lock(),
+    )?;
+    Ok(())
 }

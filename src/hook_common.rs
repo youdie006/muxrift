@@ -2,6 +2,7 @@
 
 use std::{
     env,
+    io::Write,
     path::{Path, PathBuf},
     process::Command,
 };
@@ -45,6 +46,7 @@ pub fn batch(mail: Vec<Mail>, sessions: &[Session], now: DateTime<Utc>) -> Strin
                     codex_home: None,
                     started_at: now.to_rfc3339(),
                     last_seen: String::new(),
+                    wake_count: 0,
                     ended: false,
                 });
             (mail, sender)
@@ -70,4 +72,49 @@ pub fn project(cwd: &Path) -> String {
         .unwrap_or_default()
         .to_string_lossy()
         .into_owned()
+}
+
+/// Claim, bound, render, flush and confirm a Claude batch, releasing on output failure.
+pub fn deliver(
+    store: &Store,
+    sid: &str,
+    now: DateTime<Utc>,
+    render: impl FnOnce(String) -> Result<String>,
+    output: &mut impl Write,
+) -> Result<bool> {
+    let mail = store.claim(sid, now)?;
+    if mail.is_empty() {
+        return Ok(false);
+    }
+    let sessions = store.sessions()?;
+    let mut count = 0;
+    let mut text = String::new();
+    for end in 1..=mail.len() {
+        let candidate = batch(mail[..end].to_vec(), &sessions, now);
+        let oversized = candidate.chars().count() >= 9000;
+        if oversized && count != 0 {
+            break;
+        }
+        count = end;
+        text = candidate;
+        // Drain legacy oversized mail once so it cannot block the target's queue.
+        if oversized {
+            break;
+        }
+    }
+    let deferred: Vec<_> = mail[count..].iter().map(|mail| mail.id.clone()).collect();
+    store.release(sid, &deferred, now)?;
+    let ids: Vec<_> = mail[..count].iter().map(|mail| mail.id.clone()).collect();
+    let result = (|| {
+        let text = render(text)?;
+        writeln!(output, "{text}")?;
+        output.flush()?;
+        Ok(())
+    })();
+    if let Err(error) = result {
+        store.release(sid, &ids, now)?;
+        return Err(error);
+    }
+    store.confirm(sid, &ids, now)?;
+    Ok(true)
 }

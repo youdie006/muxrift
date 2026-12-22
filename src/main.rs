@@ -7,6 +7,7 @@ mod commands;
 mod hook_claude;
 mod hook_codex;
 mod hook_common;
+mod hook_watch;
 mod install;
 
 fn main() -> ExitCode {
@@ -24,6 +25,16 @@ fn main() -> ExitCode {
     };
     match cli.command {
         cli::Command::Hook { tool, event } => {
+            if tool.as_deref() == Some("claude") && event.as_deref() == Some("Watch") {
+                return match hook_watch::run() {
+                    Ok(true) => ExitCode::from(2),
+                    Ok(false) => ExitCode::SUCCESS,
+                    Err(error) => {
+                        hook_error(&format!("{error:#}"));
+                        ExitCode::SUCCESS
+                    }
+                };
+            }
             let result = if tool.as_deref() == Some("codex") {
                 hook_codex::run(event.as_deref())
             } else {
@@ -34,9 +45,11 @@ fn main() -> ExitCode {
             }
             ExitCode::SUCCESS
         }
-        cli::Command::Install { with_prodex, yes } => {
-            installer_result(install::install(with_prodex, yes))
-        }
+        cli::Command::Install {
+            with_prodex,
+            no_wake,
+            yes,
+        } => installer_result(install::install(with_prodex, no_wake, yes)),
         cli::Command::Uninstall { yes } => installer_result(install::uninstall(yes)),
         command => match commands::run(command) {
             Ok(true) => ExitCode::SUCCESS,

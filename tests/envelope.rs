@@ -76,6 +76,7 @@ impl TestEnv {
             codex_home: Some(self.root.path().join("CODEX_HOME")),
             started_at: now().to_rfc3339(),
             last_seen: String::new(),
+            wake_count: 0,
             ended: false,
         }
     }

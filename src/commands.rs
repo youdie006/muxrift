@@ -16,7 +16,7 @@ use muxrift::{
     envelope,
     ids::mail_id,
     limits, liveness,
-    store::{Enqueued, Mail, MailState, Session, Store, Tool},
+    store::{Enqueued, Mail, MailState, Session, Store, Tool, WAKE_LIMIT},
 };
 
 use crate::{cli::Command, hook_common};
@@ -166,7 +166,20 @@ fn send_to(
     }
     let id8 = short(&mail.id);
     if target.tool == Tool::Claude {
-        writeln!(io::stdout().lock(), "queued for {} sid={sid8} (claude) id {id8}; it arrives at the target's next turn boundary", target.project)?;
+        let arrival = if store.watching(&target.sid)?
+            && store
+                .session(&target.sid)?
+                .is_some_and(|session| session.wake_count < WAKE_LIMIT)
+        {
+            "it wakes the session if idle"
+        } else {
+            "it arrives at the target's next turn boundary"
+        };
+        writeln!(
+            io::stdout().lock(),
+            "queued for {} sid={sid8} (claude) id {id8}; {arrival}",
+            target.project
+        )?;
         return Ok(());
     }
     match codex::deliver(target, &mail, append) {

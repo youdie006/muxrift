@@ -118,6 +118,7 @@ impl TestEnv {
             codex_home: None,
             started_at: Utc::now().to_rfc3339(),
             last_seen: String::new(),
+            wake_count: 0,
             ended: false,
         };
         let mail = Mail {
@@ -573,5 +574,37 @@ fn claude_hooks_hand_over_an_oversized_first_mail_alone() {
         let next = json_line(&env.hook("stop.json"));
         assert_eq!(next["reason"], envelope::batch(&[second]));
         assert_eq!(env.store().pending_count(SID).unwrap(), 0);
+    }
+}
+
+#[test]
+fn only_a_persons_prompt_resets_the_wake_count() {
+    let env = TestEnv::new();
+    env.hook("session_start.json");
+    for prompt in [
+        Some("<task-notification>done"),
+        Some("a typed prompt"),
+        None,
+    ] {
+        let path = env.home().join("sessions").join(format!("{SID}.json"));
+        let mut row: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        row["wake_count"] = 10.into();
+        fs::write(&path, row.to_string()).unwrap();
+        let mut input = env.fixture("user_prompt_submit.json");
+        input.as_object_mut().unwrap().remove("prompt");
+        if let Some(prompt) = prompt {
+            input["prompt"] = prompt.into();
+        }
+        let output = env.run("UserPromptSubmit", &input.to_string());
+        assert!(output.stderr.is_empty());
+        let saved: Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
+        assert_eq!(
+            saved["wake_count"],
+            if prompt.is_some_and(|p| p.starts_with("<task-notification>")) {
+                10
+            } else {
+                0
+            }
+        );
     }
 }

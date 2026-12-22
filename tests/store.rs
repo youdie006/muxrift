@@ -454,6 +454,7 @@ fn sessions_persist_and_end_without_losing_metadata() {
         codex_home: Some(env.root.path().join("CODEX_HOME")),
         started_at: now().to_rfc3339(),
         last_seen: String::new(),
+        wake_count: 0,
         ended: false,
     };
     store.register(&session).unwrap();
@@ -488,6 +489,7 @@ fn touch_preserves_metadata_and_leaves_removed_sessions_absent() {
         codex_home: Some(env.root.path().join("CODEX_HOME")),
         started_at: now().to_rfc3339(),
         last_seen: String::new(),
+        wake_count: 0,
         ended: false,
     };
     store.register(&session).unwrap();
@@ -726,6 +728,7 @@ fn store_creates_private_files_through_mail_and_session_lifecycles() {
             codex_home: None,
             started_at: now().to_rfc3339(),
             last_seen: String::new(),
+            wake_count: 0,
             ended: false,
         })
         .unwrap();
@@ -788,4 +791,101 @@ fn sweep_at_60s_preserves_newer_claims_and_mail_queued_during_delivery() {
         .unwrap();
     assert_eq!(batch.len(), 1);
     assert_eq!(batch[0].body, "new claim");
+}
+
+#[test]
+fn old_session_json_defaults_wake_count_and_register_preserves_it() {
+    let env = TestEnv::new();
+    let store = env.store();
+    let path = env.home().join("sessions/old.json");
+    let mut row = serde_json::json!({"sid":"old", "tool":"claude", "project":"project", "cwd":"/tmp", "pid":0,"start":0,"codex_home":null,"started_at":"2026-12-22T00:00:00Z","ended":false});
+    fs::write(&path, row.to_string()).unwrap();
+    let old = store.sessions().unwrap().remove(0);
+    assert_eq!(serde_json::to_value(&old).unwrap()["wake_count"], 0);
+    row["wake_count"] = serde_json::json!(7);
+    fs::write(&path, row.to_string()).unwrap();
+    store.register(&old).unwrap();
+    store.touch("old", now()).unwrap();
+    let saved: Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
+    assert_eq!(saved["wake_count"], 7);
+}
+
+#[test]
+fn sweep_removes_unused_watch_locks_but_keeps_live_locks() {
+    let env = TestEnv::new();
+    let store = env.store();
+    let path = env.home().join("sessions/old.watch.lock");
+    let file = fs::File::create(&path).unwrap();
+    file.lock().unwrap();
+    store.sweep(now()).unwrap();
+    assert!(path.exists());
+    drop(file);
+    store.sweep(now()).unwrap();
+    assert!(!path.exists());
+}
+
+#[test]
+fn wake_updates_preserve_concurrent_registration_and_activity() {
+    let env = TestEnv::new();
+    let store = env.store();
+    let row = serde_json::json!({"sid":"concurrent", "tool":"claude", "project":"project", "cwd":"/tmp", "pid":0,"start":0,"codex_home":null,"started_at":"2026-12-22T00:00:00Z","ended":false});
+    let session: Session = serde_json::from_value(row).unwrap();
+    store.register(&session).unwrap();
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
+            for _ in 0..50 {
+                store.record_wake(&session.sid).unwrap();
+            }
+        });
+        scope.spawn(|| {
+            for _ in 0..50 {
+                store.register(&session).unwrap();
+            }
+        });
+        scope.spawn(|| {
+            for _ in 0..50 {
+                store.touch(&session.sid, now()).unwrap();
+            }
+        });
+    });
+    let mut latest = store.session(&session.sid).unwrap().unwrap();
+    latest.project = "updated".into();
+    store.register(&latest).unwrap();
+    store.touch(&session.sid, now()).unwrap();
+    store.record_wake(&session.sid).unwrap();
+    let latest = store.session(&session.sid).unwrap().unwrap();
+    assert_eq!(latest.wake_count, 51);
+    assert_eq!(latest.project, "updated");
+    assert_eq!(latest.last_seen, now().to_rfc3339());
+    store.reset_wakes(&session.sid).unwrap();
+    assert_eq!(store.session(&session.sid).unwrap().unwrap().wake_count, 0);
+}
+
+#[test]
+fn watch_lock_is_private_nonblocking_and_safe_during_cleanup() {
+    let env = TestEnv::new();
+    let store = env.store();
+    assert!(!store.watching("live").unwrap());
+    let lock = store.watch_lock("live").unwrap().unwrap();
+    assert!(store.watching("live").unwrap());
+    assert!(store.watch_lock("live").unwrap().is_none());
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(
+            fs::metadata(env.home().join("sessions/live.watch.lock"))
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777,
+            0o600
+        );
+    }
+    store.remove_session("live").unwrap();
+    store.sweep(now()).unwrap();
+    assert!(store.watching("live").unwrap());
+    drop(lock);
+    store.remove_session("live").unwrap();
+    assert!(!env.home().join("sessions/live.watch.lock").exists());
+    assert!(store.watch_lock("../unsafe").is_err());
 }

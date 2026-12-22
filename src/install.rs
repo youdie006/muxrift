@@ -19,6 +19,8 @@ use sha2::{Digest, Sha256};
 
 const TRUST: &str = "Codex runs new hooks only after you trust them: when Codex starts it asks you to review them (or use /hooks); choose to trust the muxrift hooks.";
 const PREVIEW: &str = "preview only; run again with --yes to apply";
+/// Claude Code stops an idle watcher after this; a week outlasts sessions left open.
+const WATCH_SECONDS: u64 = 604_800;
 const EVENTS: &[&str] = &["SessionStart", "UserPromptSubmit", "Stop", "SessionEnd"];
 
 #[derive(Debug, Default, Deserialize, Serialize)]
@@ -144,7 +146,7 @@ fn hook_command(binary: &Path, tool: &str, event: &str) -> Result<String> {
     ))
 }
 
-fn file_plans(binary: &Path) -> Result<Vec<FilePlan>> {
+fn file_plans(binary: &Path, no_wake: bool) -> Result<Vec<FilePlan>> {
     let mut plans: Vec<FilePlan> = Vec::new();
     for (tool, path) in [
         (
@@ -198,11 +200,20 @@ fn file_plans(binary: &Path) -> Result<Vec<FilePlan>> {
                         plan.path.display()
                     )
                 })?;
-            if !replace_handlers(groups, &command, tool, event) {
-                continue;
+            if replace_handlers(groups, &command, tool, event, true) {
+                plan.commands.push(command);
+                plan.events.push(format!("add {tool} {event}"));
             }
-            plan.commands.push(command);
-            plan.events.push(format!("{tool} {event}"));
+            if tool == "claude" && *event != "SessionEnd" {
+                let command = hook_command(binary, tool, "Watch")?;
+                if replace_handlers(groups, &command, tool, "Watch", !no_wake) {
+                    plan.commands.push(command);
+                    plan.events.push(format!(
+                        "{} claude {event} (wake)",
+                        if no_wake { "remove" } else { "add" }
+                    ));
+                }
+            }
         }
     }
     plans.retain(|plan| !plan.events.is_empty());
@@ -235,7 +246,13 @@ fn is_muxrift_command(command: &str, tool: &str, event: &str) -> bool {
         .is_some_and(|name| name == "muxrift")
 }
 
-fn replace_handlers(groups: &mut Vec<Value>, command: &str, tool: &str, event: &str) -> bool {
+fn replace_handlers(
+    groups: &mut Vec<Value>,
+    command: &str,
+    tool: &str,
+    event: &str,
+    enabled: bool,
+) -> bool {
     let mut found = false;
     let mut changed = false;
     groups.retain_mut(|group| {
@@ -250,7 +267,7 @@ fn replace_handlers(groups: &mut Vec<Value>, command: &str, tool: &str, event: &
             if existing != command && !is_muxrift_command(existing, tool, event) {
                 return true;
             }
-            if found {
+            if found || !enabled {
                 changed = true;
                 return false;
             }
@@ -259,12 +276,29 @@ fn replace_handlers(groups: &mut Vec<Value>, command: &str, tool: &str, event: &
                 handler["command"] = json!(command);
                 changed = true;
             }
+            if event == "Watch" {
+                for (field, expected) in [
+                    ("type", json!("command")),
+                    ("asyncRewake", json!(true)),
+                    ("timeout", json!(WATCH_SECONDS)),
+                ] {
+                    if handler.get(field) != Some(&expected) {
+                        handler[field] = expected;
+                        changed = true;
+                    }
+                }
+            }
             true
         });
         before == handlers.len() || !handlers.is_empty()
     });
-    if !found {
-        groups.push(json!({"hooks": [{"type": "command", "command": command}]}));
+    if !found && enabled {
+        let handler = if event == "Watch" {
+            json!({"type":"command", "command":command, "asyncRewake":true, "timeout":WATCH_SECONDS})
+        } else {
+            json!({"type":"command", "command":command})
+        };
+        groups.push(json!({"hooks": [handler]}));
         changed = true;
     }
     changed
@@ -303,10 +337,10 @@ fn execute(program: &str, args: &[&str]) -> Result<()> {
 ///
 /// # Errors
 /// Returns an error for invalid settings, failed commands or filesystem operations.
-pub fn install(with_prodex: bool, yes: bool) -> Result<()> {
+pub fn install(with_prodex: bool, no_wake: bool, yes: bool) -> Result<()> {
     let binary = fs::canonicalize(env::current_exe()?)?;
     // Validate every hook file before probes, output, package installs or writes.
-    let files = file_plans(&binary)?;
+    let files = file_plans(&binary, no_wake)?;
     let state = resolve(&home("MUXRIFT_HOME", ".local/share/muxrift")?, 0)?;
     let manifest_path = state.join("install-manifest.json");
     let mut manifest = read_manifest(&manifest_path)?.unwrap_or_default();
@@ -346,11 +380,7 @@ pub fn install(with_prodex: bool, yes: bool) -> Result<()> {
     }
     let sync = on_path("swapdex") || (npm && packages.contains(&"swapdex"));
     for file in &files {
-        println!(
-            "{}: add hooks {}",
-            file.path.display(),
-            file.events.join(", ")
-        );
+        println!("{}: {}", file.path.display(), file.events.join(", "));
     }
     for package in &packages {
         println!(
@@ -758,7 +788,9 @@ fn remove_handlers(doc: &mut Value, commands: &[String]) -> bool {
                         commands.iter().any(|ours| ours == cmd)
                             || (["claude", "codex"].iter().any(|tool| {
                                 EVENTS.contains(&event.as_str())
-                                    && is_muxrift_command(cmd, tool, event)
+                                    && (is_muxrift_command(cmd, tool, event)
+                                        || (*tool == "claude"
+                                            && is_muxrift_command(cmd, tool, "Watch")))
                             }))
                     })
             });

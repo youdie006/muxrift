@@ -45,7 +45,7 @@ Codex runs new hooks only after you trust them. The next time it starts it asks 
 
 The preview changes no file itself, but it asks `claude mcp get` and `codex mcp get` which servers are already registered, and those CLIs update their own state files (and, once Muxrift's hooks are in, start and end a short session).
 
-`muxrift install` adds four hooks to Claude Code's `settings.json` and three to Codex's `hooks.json`. Each hook calls the Muxrift binary by its absolute path. It also registers sessionwiki's MCP server with `claude mcp add` and `codex mcp add`, and installs sessionwiki and swapdex with npm when they are missing. Add `--with-prodex` for prodex. It writes a manifest of every change, and `muxrift uninstall --yes` puts each file back byte for byte unless you edited it since; then only Muxrift's hooks come out. Tools it installed with npm stay installed.
+`muxrift install` adds seven hook handlers to Claude Code's `settings.json` (four synchronous handlers and three background wake handlers) and three to Codex's `hooks.json`. Each handler calls the Muxrift binary by its absolute path. Use `muxrift install --no-wake --yes` to keep only the four synchronous Claude handlers and remove any installed wake handlers; plain `install --yes` adds them again, including on a 0.1 installation. It also registers sessionwiki's MCP server with `claude mcp add` and `codex mcp add`, and installs sessionwiki and swapdex with npm when they are missing. Add `--with-prodex` for prodex. It writes a manifest of every change, and `muxrift uninstall --yes` puts each file back byte for byte unless you edited it since; then only Muxrift's hooks come out. Tools it installed with npm stay installed.
 
 The installer never writes trust settings, permission settings or `~/.claude.json` itself. `claude` and `codex` update their own state files when the installer calls them.
 
@@ -57,8 +57,8 @@ The installer never writes trust settings, permission settings or `~/.claude.jso
 | --- | --- |
 | Codex, idle | right away: it starts a turn by itself |
 | Codex, busy | after the current turn |
-| Claude Code, busy | when the current turn ends |
-| Claude Code, idle | with your next prompt, or when you resume it |
+| Claude Code, busy | after the command it is running, or when the turn ends |
+| Claude Code, idle | within about a second: it wakes and starts a turn (terminal sessions; others wait for your next prompt) |
 
 `muxrift log` shows how far each one got. For the run in the recording, the question was picked up at once and the answer was back nine seconds later:
 
@@ -104,7 +104,7 @@ Muxrift carries the messages. The installer also sets up sessionwiki and swapdex
 ## Limits
 
 - One machine. macOS, Linux, and Windows through WSL2, where Muxrift itself is developed and tested. There is no native Windows build, and a session started on the Windows side is not visible from inside WSL.
-- An idle Claude session does not wake up for a message; it gets it with your next prompt. For Claude to Claude, Claude Code's own SendMessage does start a turn in an idle receiver (per its docs; not tested here).
+- An idle Claude session wakes only in an interactive terminal, with the wake hooks installed. `claude -p`, desktop app and IDE sessions are not woken. A wake starts a turn and spends tokens. Muxrift allows at most 10 wakes per session since the last prompt you typed; after that, mail waits for an existing hook to deliver it. Use `install --no-wake --yes` to disable wakes.
 - Only sessions started after install are visible, and a Codex session appears after its first prompt.
 - 5 messages per target per 2 minutes, and at most 4000 characters in each rendered envelope. Put long text in a file and send its path.
 
@@ -115,7 +115,7 @@ Muxrift carries the messages. The installer also sets up sessionwiki and swapdex
 
 - A Claude session that crashes leaves a row until `muxrift prune`.
 - Codex 0.179 runs its sessions inside a background `codex app-server` that outlives the window, so Muxrift cannot tell a closed Codex session from an idle one. A closed one stays in `ls` (the `seen` column shows how long it has been quiet) until that server exits, and mail sent to it waits in Codex's queue until you resume it.
-- A long backlog reaches an idle Claude session over several turns as prompts or resumes trigger hook delivery. Claude hooks hand over batches below 9,000 characters, with any older oversized first message handed over alone to keep the queue moving.
+- A long backlog reaches an idle Claude session over several turns as wakes, prompts or resumes trigger hook delivery. Claude hooks hand over batches below 9,000 characters, with any older oversized first message handed over alone to keep the queue moving.
 - A Codex message shows as `queued (codex)` until the target's next prompt carries its id; then it is `picked-up`. A second message to a Codex session that has not picked up the first is refused unless you pass `--append`, because Codex runs every queued message as a full turn. `broadcast` skips such a session, sends to the rest and exits with status 1.
 - `broadcast` previews first, sends with `--yes`, reaches at most 40 sessions and never the sender.
 - The 4000 characters count the whole rendered envelope, including sender details and continuation-line indentation.
@@ -129,7 +129,7 @@ Muxrift sends nothing to any service of its own. It keeps a message body only in
 
 ## Similar tools
 
-Claude Code can already message your other Claude Code sessions with its own ListAgents and SendMessage tools. Muxrift adds Codex, mixed setups, broadcast and a log of what was picked up. Other projects cover that ground too, and some wake an idle Claude session, which Muxrift does not:
+Claude Code can already message your other Claude Code sessions with its own ListAgents and SendMessage tools. Muxrift adds Codex, mixed setups, broadcast and a log of what was picked up. Other projects cover that ground too:
 
 | Project | Works with | Idle Claude session |
 | --- | --- | --- |

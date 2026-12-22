@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- An idle Claude Code session in a terminal now wakes and starts a turn within
+  about a second of a message arriving; before, the message waited for your next
+  prompt. A busy session can get it after the command it is running. This uses
+  Claude Code's documented `asyncRewake` hooks. `claude -p`, desktop app and IDE
+  sessions are not woken.
+- A wake spends tokens, so a session wakes at most 10 times between prompts you
+  type; after that, mail waits as before. `muxrift install --no-wake --yes`
+  turns waking off.
+- Run `muxrift install --yes` once after upgrading: it adds three background
+  handlers to Claude Code's settings.
+- `muxrift send` says whether the message will wake the target.
 - README: the install section tells ChatGPT Pro subscribers about
   `--with-prodex`, which was only mentioned in a table further down.
 - README: a simpler picture of what is installed alongside, now with prodex.

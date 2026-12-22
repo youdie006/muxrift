@@ -18,7 +18,7 @@ pub enum Command {
     Ls,
     /// Send a message to one session
     #[command(
-        after_help = "Messages are limited to 4000 characters in the rendered envelope, including sender details and continuation-line indentation. Put long text in a file and send its path. A long backlog reaches an idle Claude session over several turns as prompts or resumes trigger hook delivery."
+        after_help = "Messages are limited to 4000 characters in the rendered envelope, including sender details and continuation-line indentation. Put long text in a file and send its path. A long backlog reaches an idle Claude session over several turns as wakes, prompts or resumes trigger hook delivery. Interactive terminal sessions wake when idle, up to 10 times between typed prompts; each wake starts a turn and spends tokens. Other idle Claude sessions wait for a prompt or resume."
     )]
     Send {
         /// Target project.
@@ -62,6 +62,9 @@ pub enum Command {
         /// Also install and register prodex.
         #[arg(long)]
         with_prodex: bool,
+        /// Disable idle Claude wakes and remove installed wake handlers.
+        #[arg(long)]
+        no_wake: bool,
         /// Apply the previewed installation.
         #[arg(long)]
         yes: bool,

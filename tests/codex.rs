@@ -71,6 +71,7 @@ impl TestEnv {
             codex_home: None,
             started_at: Utc::now().to_rfc3339(),
             last_seen: String::new(),
+            wake_count: 0,
             ended: false,
         };
         let mail = Mail {

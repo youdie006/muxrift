@@ -26,7 +26,9 @@ When a project has more than one live session, Muxrift refuses and lists each on
 (reply: muxrift send alpha --sid f5cda40f "...")
 ```
 
-In the lab, beta's user typed "Did you receive any messages from other sessions? If so, do what they ask." and beta answered alpha with exactly that command.
+With an active watcher, the send confirmation says "it wakes the session if idle". Idle Claude sessions in interactive terminals wake within about a second. Each wake starts a turn and spends tokens; at most 10 wakes are allowed per session since the last prompt you typed. Task notifications do not reset that limit. Without an active watcher, or at the limit, the confirmation keeps the "next turn boundary" wording shown above and existing hooks deliver mail.
+
+`claude -p`, desktop app and IDE sessions are not woken. `muxrift install --no-wake --yes` disables wake handlers; plain `install --yes` enables them. A backlog can take several turns to deliver. See [delivery.md](delivery.md) for hook and lifecycle details.
 
 ## Codex sessions
 
