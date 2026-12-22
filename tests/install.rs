@@ -1357,7 +1357,7 @@ fn codex_reply_notice_finishes_an_applied_install() {
 
 #[test]
 fn reply_notice_stops_once_the_rule_is_installed() {
-    let env = TestEnv::new();
+    let env = Env::new();
     for args in [
         &["install", "--yes", "--codex-replies"][..],
         &["install"],
