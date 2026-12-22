@@ -92,7 +92,7 @@ More in [docs/tower.md](docs/tower.md) (commands) and [docs/delivery.md](docs/de
 
 ## What comes with it
 
-![Claude Code in ~/backend asks which port the dev server listens on. Fine strands of light carry the question through the tear in the Muxrift X, and Codex in ~/frontend answers: port 5174. Installed alongside: swapdex gives each session its own Claude or Codex account, sessionwiki lets any session read what the others did, and prodex asks ChatGPT Pro for a second opinion, for ChatGPT Pro subscribers only.](assets/bundle.svg)
+![Claude Code in ~/backend asks which port the dev server listens on. Fine strands of light carry the question through the tear in the Muxrift X, Codex in ~/frontend answers, and the answer travels back the same way: port 5174. Installed alongside: swapdex gives each session its own Claude or Codex account, sessionwiki lets any session read what the others did, and prodex takes hard questions to ChatGPT Pro, like a sage on a mountain, for ChatGPT Pro subscribers only.](assets/bundle.svg)
 
 Muxrift carries the messages. The installer also sets up sessionwiki and swapdex, because sessions that can talk are more useful when they can also look things up and use separate accounts. You can run them all through `muxrift`, and each also works on its own without the others.
 
@@ -100,7 +100,7 @@ Muxrift carries the messages. The installer also sets up sessionwiki and swapdex
 | --- | --- |
 | [**sessionwiki**](https://github.com/youdie006/sessionwiki) | `muxrift wiki`: a session can read what a sibling session did, or find the session that wrote a file. [Guide](docs/sessionwiki.md) |
 | [**swapdex**](https://github.com/youdie006/swapdex) | `muxrift account`: each session can run on its own Claude or Codex account. [Guide](docs/swapdex.md) |
-| [**prodex**](https://github.com/youdie006/prodex) | `muxrift pro`: a session can ask ChatGPT Pro for a second read before a decision that is hard to undo. Needs a ChatGPT Pro subscription; added only with `--with-prodex`. [Guide](docs/prodex.md) |
+| [**prodex**](https://github.com/youdie006/prodex) | `muxrift pro`: a session can take a hard question to ChatGPT Pro and come back with its advice. Needs a ChatGPT Pro subscription; added only with `--with-prodex`. [Guide](docs/prodex.md) |
 | **Remote Control** | Claude Code's own feature: drive one session from your phone, and reach the others through it. [Guide](docs/phone.md) |
 
 ## Limits
