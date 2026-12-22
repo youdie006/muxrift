@@ -36,8 +36,8 @@ swapdex serve personal --tool claude  # account for the next request of managed 
 
 `swapdex slash` adds a `/swap` command inside Claude Code and Codex for the same switch.
 
-## muxrift and swapdex
+## Muxrift and swapdex
 
-MCP servers live in each account slot's own config, so when the muxrift installer has just registered sessionwiki with Claude Code and swapdex is installed, it runs `swapdex sync-mcp` to copy the server into every slot. Hooks go into `settings.json`, which the slots share through a symlink in the usual setup; the installer writes through the link instead of replacing it.
+MCP servers live in each account slot's own config, so when the Muxrift installer has just registered sessionwiki with Claude Code and swapdex is installed, it runs `swapdex sync-mcp` to copy the server into every slot. Hooks go into `settings.json`, which the slots share through a symlink in the usual setup; the installer writes through the link instead of replacing it.
 
 The installer never runs `swapdex shim`, `swapdex service` or `swapdex setup`: those change how `claude` and `codex` start, and that is your call. See the [swapdex README](https://github.com/youdie006/swapdex).

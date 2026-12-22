@@ -5,7 +5,9 @@
 - README: a "Similar tools" section names agmsg, ACC, agent-msg, agent-send,
   MCP Agent Mail and claude-peers, and says that agmsg, agent-msg, agent-send
   and ACC (experimental live delivery) wake an idle Claude session when mail
-  arrives, while muxrift hands it over with the next prompt.
+  arrives, while Muxrift hands it over with the next prompt.
+- Docs: the project name is written Muxrift in prose, as in the logo. The
+  command, the npm packages and file names stay lowercase (`muxrift`).
 
 ## 0.1.0 - 2026-12-21
 

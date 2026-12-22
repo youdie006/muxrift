@@ -1,6 +1,6 @@
 # The tower: ls, send, broadcast, log
 
-Run these from inside a Claude Code or Codex session, usually by asking the agent to run them. muxrift works out which session is sending (in Claude Code from the claude process the command runs under, in Codex from the `CODEX_THREAD_ID` variable Codex sets for every command; a claude or codex process nested in another session stops the search, so an unregistered nested agent is refused rather than sending as its parent), so `send`, `broadcast` and `inbox` refuse to run in a plain terminal outside a session. `ls`, `log` and `prune` work anywhere.
+Run these from inside a Claude Code or Codex session, usually by asking the agent to run them. Muxrift works out which session is sending (in Claude Code from the claude process the command runs under, in Codex from the `CODEX_THREAD_ID` variable Codex sets for every command; a claude or codex process nested in another session stops the search, so an unregistered nested agent is refused rather than sending as its parent), so `send`, `broadcast` and `inbox` refuse to run in a plain terminal outside a session. `ls`, `log` and `prune` work anywhere.
 
 ## See who is around
 
@@ -20,7 +20,7 @@ $ muxrift send beta "lab check: please reply with the word received"
 queued for beta sid=7b87cf9d (claude) id 3b14d1b9; it arrives at the target's next turn boundary
 ```
 
-When a project has more than one live session, muxrift refuses and lists each one with how long ago it was seen; pick one with `--sid` and a prefix of its id. Each delivered message ends with the reply command, so the receiving agent can answer without looking anything up:
+When a project has more than one live session, Muxrift refuses and lists each one with how long ago it was seen; pick one with `--sid` and a prefix of its id. Each delivered message ends with the reply command, so the receiving agent can answer without looking anything up:
 
 ```text
 (reply: muxrift send alpha --sid f5cda40f "...")
@@ -43,7 +43,7 @@ $ muxrift send gamma --append "queue check three: reply with the word three"
 queued in codex for gamma sid=01a297e8 id 1743d8fa; picked up when the target reads it
 ```
 
-If `codex queue` fails, the message stays with muxrift and Codex's Stop hook hands it over when that session's current turn ends (or its next turn, if it is idle).
+If `codex queue` fails, the message stays with Muxrift and Codex's Stop hook hands it over when that session's current turn ends (or its next turn, if it is idle).
 
 ## Send to everyone
 

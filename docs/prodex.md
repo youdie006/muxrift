@@ -10,7 +10,7 @@ That registers `prodex mcp` with `claude mcp add` and `codex mcp add`.
 
 ## How it gets used
 
-The session writes the question with the context Pro needs (the options, what was already ruled out, what would make each wrong) and calls `pro_consult`. Choosing this repo's name went that way: the session sent Pro the shortlist, and Pro's pick, muxrift with "multiverse harness" as the subtitle, became the name.
+The session writes the question with the context Pro needs (the options, what was already ruled out, what would make each wrong) and calls `pro_consult`. Choosing this repo's name went that way: the session sent Pro the shortlist, and Pro's pick, Muxrift with "multiverse harness" as the subtitle, became the name.
 
 Long Pro answers can outlast the tool call. When that happens the error carries a thread and request id, and `pro_recover` fetches the finished answer without sending the question again.
 

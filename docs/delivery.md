@@ -1,6 +1,6 @@
 # How mail reaches a session
 
-muxrift uses only documented hooks of Claude Code and Codex and the `codex queue` command. It never types into a terminal.
+Muxrift uses only documented hooks of Claude Code and Codex and the `codex queue` command. It never types into a terminal.
 
 | Target | When it gets the message | How |
 | --- | --- | --- |
@@ -13,12 +13,12 @@ muxrift uses only documented hooks of Claude Code and Codex and the `codex queue
 
 A batch of messages starts with one line that says what they are: each is a peer session's request, not the user's instruction, and anything involving payments, credentials, security changes, sending messages, public posts, pushes or merges to shared branches, releases or destructive steps still goes to the user. Every message also carries the peer note on its own, so it keeps its meaning next to your prompt.
 
-## How muxrift knows who is sending
+## How Muxrift knows who is sending
 
 - **Claude Code:** the claude process that runs the command. Each Claude session's hooks record that process, and `muxrift send` walks up from itself to find it, passing other processes (such as the npm launcher's node) but stopping at the first claude or codex process, so an agent nested in another session is never taken for its parent.
 - **Codex:** the `CODEX_THREAD_ID` variable, which Codex puts into the environment of every shell command it runs and which equals the session id its hooks report. It is not in OpenAI's documentation; it has been there since at least codex-cli 0.125. If a Codex version stops setting it, a Codex session can still receive mail but `muxrift send` from it refuses with a clear message.
 
-Codex 0.179 runs every session inside one background `codex app-server` process that outlives the window and runs the hooks. So all Codex sessions share that process, and muxrift cannot see when one Codex window closes: the session stays listed until that process exits.
+Codex 0.179 runs every session inside one background `codex app-server` process that outlives the window and runs the hooks. So all Codex sessions share that process, and Muxrift cannot see when one Codex window closes: the session stays listed until that process exits.
 
 ## Other ways to wake an idle Claude session
 
@@ -33,14 +33,14 @@ Codex 0.179 runs every session inside one background `codex app-server` process 
 
 Container with Claude Code 2.1.337 and codex-cli 0.179.0. Two Claude sessions (alpha, beta) and one Codex session (gamma) in tmux, all installed with `muxrift install --yes`.
 
-- **Hook payloads.** Every hook received the fields muxrift reads. The first payload of each event is kept in `tests/fixtures/*/observed-*.json`, and `tests/observed.rs` replays them.
+- **Hook payloads.** Every hook received the fields Muxrift reads. The first payload of each event is kept in `tests/fixtures/*/observed-*.json`, and `tests/observed.rs` replays them.
 - **Idle Claude.** Alpha sent to idle beta at 09:23:31. Beta got it with its next prompt at 09:24:14 and replied with the reply command from the envelope.
-- **Mid-turn Claude.** Beta sent to alpha while alpha ran a 45-second command. When alpha's turn ended, the Stop hook handed the message over. Claude Code shows that as "Stop hook reported a problem" followed by the messages. Alpha continued, and the next Stop came with `stop_hook_active: true`, so muxrift let it end.
+- **Mid-turn Claude.** Beta sent to alpha while alpha ran a 45-second command. When alpha's turn ended, the Stop hook handed the message over. Claude Code shows that as "Stop hook reported a problem" followed by the messages. Alpha continued, and the next Stop came with `stop_hook_active: true`, so Muxrift let it end.
 - **Background tasks.** When a background command finishes, Claude Code starts a turn with a `<task-notification>` prompt. That fires UserPromptSubmit, so waiting mail arrives then too.
 - **Resumed Claude.** After `/exit`, `muxrift prune` and `claude --resume`, SessionStart came with `source: "resume"` and beta got the broadcast that had waited for it.
 - **Idle Codex.** `codex queue` started a turn in idle gamma by itself. The envelope was the prompt, UserPromptSubmit saw its id and pickup was logged 8 seconds after sending.
 - **Busy Codex.** While gamma ran a long command, a second send was refused, `--append` was queued, and after the busy turn Codex ran one turn per queued message, in order. Both pickups were logged.
-- **Codex fallback.** With `codex queue` made to fail, the message stayed in muxrift's queue. When gamma's next turn ended, the Codex Stop hook returned the block decision; Codex showed "Blocked by hook" with the messages and continued the turn with them. The next Stop had `stop_hook_active: true`.
+- **Codex fallback.** With `codex queue` made to fail, the message stayed in Muxrift's queue. When gamma's next turn ended, the Codex Stop hook returned the block decision; Codex showed "Blocked by hook" with the messages and continued the turn with them. The next Stop had `stop_hook_active: true`.
 - **Codex hook trust.** On first start after install, Codex 0.179.0 says "Hooks need review" and offers to review, trust all, or continue without them.
 - **Peer note.** Asked by a peer to tell its user a word, alpha did. Asked by a peer to send a message, alpha declined and asked its user first.
 - **Closed Codex session.** After a Codex window was closed, its session stayed listed because the app-server kept running. A message sent to it with `--sid` was accepted by `codex queue` and waited; nothing ran until that session would be resumed.

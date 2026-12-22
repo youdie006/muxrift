@@ -1,4 +1,4 @@
-# muxrift logo
+# Muxrift logo
 
 MUXRIFT in light serif capitals on near-black, with a narrow tear along the X's falling stroke: dark inside, a violet edge, and MULTIVERSE HARNESS in small spaced capitals below. It started as an image-generation concept; the shipped files are that image with the violet edge made slightly stronger and one pixel wider outward.
 
