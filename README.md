@@ -90,7 +90,7 @@ More in [docs/tower.md](docs/tower.md) (commands) and [docs/delivery.md](docs/de
 
 ## What comes with it
 
-![The api session on Claude Code asks which port the dev server listens on; the web session on Codex answers port 5174. Installed alongside: swapdex gives each session its own Claude or Codex account, sessionwiki lets any session read what the others did, and prodex asks ChatGPT Pro for a second opinion, for ChatGPT Pro subscribers only.](assets/bundle.png)
+![The api session on Claude Code asks which port the dev server listens on; the question crosses the tear in the Muxrift X as a streak of light, and the web session on Codex answers port 5174. Installed alongside: swapdex gives each session its own Claude or Codex account, sessionwiki lets any session read what the others did, and prodex asks ChatGPT Pro for a second opinion, for ChatGPT Pro subscribers only.](assets/bundle.webp)
 
 Muxrift carries the messages. The installer also sets up sessionwiki and swapdex, because sessions that can talk are more useful when they can also look things up and use separate accounts. Each is its own project and works without the others.
 
