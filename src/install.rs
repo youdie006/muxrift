@@ -10,13 +10,16 @@ use std::{
 };
 
 #[cfg(unix)]
-use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
+use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 
 use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
+pub(crate) const REPLY_RULE: &str = "# Allow replies to peer sessions through muxrift.\nprefix_rule(pattern=[\"muxrift\", \"send\"], decision=\"allow\")\n";
+const REPLY_NOTICE: &str =
+    "Codex may ask before each reply; add --codex-replies to allow `muxrift send` without asking.";
 const TRUST: &str = "Codex runs new hooks only after you trust them: when Codex starts it asks you to review them (or use /hooks); choose to trust the muxrift hooks.";
 const PREVIEW: &str = "preview only; run again with --yes to apply";
 /// Claude Code stops an idle watcher after this; a week outlasts sessions left open.
@@ -26,6 +29,8 @@ const EVENTS: &[&str] = &["SessionStart", "UserPromptSubmit", "Stop", "SessionEn
 #[derive(Debug, Default, Deserialize, Serialize)]
 struct Manifest {
     binary: PathBuf,
+    #[serde(default)]
+    codex_reply_rule: Option<PathBuf>,
     files: Vec<Touched>,
     registrations: Vec<Registration>,
     npm_packages: Vec<String>,
@@ -75,7 +80,7 @@ struct FilePlan {
     events: Vec<String>,
 }
 
-fn home(variable: &str, fallback: &str) -> Result<PathBuf> {
+pub(crate) fn home(variable: &str, fallback: &str) -> Result<PathBuf> {
     let path = match env::var_os(variable) {
         Some(path) => PathBuf::from(path),
         None => PathBuf::from(env::var_os("HOME").context("HOME is not set")?).join(fallback),
@@ -83,7 +88,7 @@ fn home(variable: &str, fallback: &str) -> Result<PathBuf> {
     Ok(env::current_dir()?.join(path))
 }
 
-fn read_optional(path: &Path) -> Result<Option<Vec<u8>>> {
+pub(crate) fn read_optional(path: &Path) -> Result<Option<Vec<u8>>> {
     match fs::read(path) {
         Ok(bytes) => Ok(Some(bytes)),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
@@ -276,6 +281,10 @@ fn replace_handlers(
                 handler["command"] = json!(command);
                 changed = true;
             }
+            if handler.get("type") != Some(&json!("command")) {
+                handler["type"] = json!("command");
+                changed = true;
+            }
             if event == "Watch" {
                 for (field, expected) in [
                     ("type", json!("command")),
@@ -305,18 +314,7 @@ fn replace_handlers(
 }
 
 fn on_path(program: &str) -> bool {
-    env::split_paths(&env::var_os("PATH").unwrap_or_default()).any(|directory| {
-        fs::metadata(directory.join(program)).is_ok_and(|metadata| {
-            #[cfg(unix)]
-            {
-                metadata.is_file() && metadata.permissions().mode() & 0o111 != 0
-            }
-            #[cfg(not(unix))]
-            {
-                metadata.is_file()
-            }
-        })
-    })
+    crate::tools::find(program).is_some()
 }
 
 fn execute(program: &str, args: &[&str]) -> Result<()> {
@@ -337,13 +335,20 @@ fn execute(program: &str, args: &[&str]) -> Result<()> {
 ///
 /// # Errors
 /// Returns an error for invalid settings, failed commands or filesystem operations.
-pub fn install(with_prodex: bool, no_wake: bool, yes: bool) -> Result<()> {
+pub fn install(
+    with_prodex: bool,
+    no_wake: bool,
+    codex_replies: bool,
+    no_codex_replies: bool,
+    yes: bool,
+) -> Result<()> {
     let binary = fs::canonicalize(env::current_exe()?)?;
     // Validate every hook file before probes, output, package installs or writes.
     let files = file_plans(&binary, no_wake)?;
     let state = resolve(&home("MUXRIFT_HOME", ".local/share/muxrift")?, 0)?;
     let manifest_path = state.join("install-manifest.json");
     let mut manifest = read_manifest(&manifest_path)?.unwrap_or_default();
+    let reply = reply_plan(codex_replies, no_codex_replies, &manifest)?;
     let names = if with_prodex {
         vec!["sessionwiki", "prodex"]
     } else {
@@ -405,12 +410,19 @@ pub fn install(with_prodex: bool, no_wake: bool, yes: bool) -> Result<()> {
         println!("swapdex sync-mcp");
     }
     println!("{TRUST}");
-    if files.is_empty() && packages.is_empty() && registrations.is_empty() && !sync {
+    if files.is_empty()
+        && packages.is_empty()
+        && registrations.is_empty()
+        && !sync
+        && reply.is_none()
+    {
         println!("muxrift is already installed; nothing to change");
+        reply_notice(codex_replies)?;
         return Ok(());
     }
     if !yes {
         println!("{PREVIEW}");
+        reply_notice(codex_replies)?;
         return Ok(());
     }
 
@@ -421,6 +433,25 @@ pub fn install(with_prodex: bool, no_wake: bool, yes: bool) -> Result<()> {
         &mut manifest.created_directories,
     )?;
     save_manifest(&manifest_path, &manifest)?;
+    if let Some((path, enable)) = reply {
+        if enable {
+            make_directories(
+                path.parent().context("rule has no parent")?,
+                &mut manifest.created_directories,
+            )?;
+            manifest.codex_reply_rule = Some(path.clone());
+            save_manifest(&manifest_path, &manifest)?;
+            if read_optional(&path)?.as_deref() != Some(REPLY_RULE.as_bytes()) {
+                atomic_write(&path, REPLY_RULE.as_bytes(), true)?;
+            }
+        } else {
+            // Keep the recovery entry until the deletion has landed.
+            save_manifest(&manifest_path, &manifest)?;
+            remove_file(&path)?;
+            manifest.codex_reply_rule = None;
+            save_manifest(&manifest_path, &manifest)?;
+        }
+    }
     let mut problems = 0;
     for plan in files {
         let step = format!("{} hooks", plan.path.display());
@@ -496,6 +527,7 @@ pub fn install(with_prodex: bool, no_wake: bool, yes: bool) -> Result<()> {
         "install finished with {problems} problem{}; fix them and run muxrift install --yes again",
         if problems == 1 { "" } else { "s" }
     );
+    reply_notice(codex_replies)?;
     Ok(())
 }
 
@@ -626,6 +658,20 @@ pub fn uninstall(yes: bool) -> Result<()> {
             restores.push(edited_restore(file, &target, &current)?);
         }
     }
+    let reply_remove = if let Some(path) = &manifest.codex_reply_rule {
+        if read_optional(path)?.as_deref() == Some(REPLY_RULE.as_bytes()) {
+            println!("{}: delete installed reply rule", path.display());
+            Some(path.clone())
+        } else {
+            println!(
+                "{}: reply rule changed or missing; leaving it alone",
+                path.display()
+            );
+            None
+        }
+    } else {
+        None
+    };
     for registration in &manifest.registrations {
         println!(
             "{} {}",
@@ -651,6 +697,11 @@ pub fn uninstall(yes: bool) -> Result<()> {
         println!("{PREVIEW}");
         return Ok(());
     }
+    if let Some(path) = reply_remove {
+        remove_file(&path)?;
+    }
+    manifest.codex_reply_rule = None;
+    save_manifest(&manifest_path, &manifest)?;
     let mut problems = 0;
     let targets: Vec<_> = manifest
         .files
@@ -884,4 +935,104 @@ fn atomic_write(path: &Path, bytes: &[u8], keep_mode: bool) -> Result<()> {
 fn sync_parent(path: &Path) -> Result<()> {
     File::open(path.parent().context("file has no parent")?)?.sync_all()?;
     Ok(())
+}
+
+pub(crate) fn reply_rule_present() -> Result<bool> {
+    let path = home("CODEX_HOME", ".codex")?.join("rules/muxrift.rules");
+    Ok(read_optional(&path)?.as_deref() == Some(REPLY_RULE.as_bytes()))
+}
+
+fn reply_notice(requested: bool) -> Result<()> {
+    if !requested && on_path("codex") && !reply_rule_present()? {
+        println!("{REPLY_NOTICE}");
+    }
+    Ok(())
+}
+
+// A rule is an owned text file, never a hook document or a shared default.rules.
+fn reply_plan(enable: bool, disable: bool, manifest: &Manifest) -> Result<Option<(PathBuf, bool)>> {
+    if !enable && !disable {
+        return Ok(None);
+    }
+    if !on_path("codex") {
+        println!("Codex reply rule skipped: codex is not on PATH");
+        return Ok(None);
+    }
+    let path = resolve(
+        &home("CODEX_HOME", ".codex")?.join("rules/muxrift.rules"),
+        0,
+    )?;
+    let current = read_optional(&path)?;
+    ensure!(
+        current
+            .as_deref()
+            .is_none_or(|bytes| bytes == REPLY_RULE.as_bytes()),
+        "refusing to change {}: it contains other content",
+        path.display()
+    );
+    println!(
+        "{}: {}",
+        path.display(),
+        if enable {
+            REPLY_RULE.trim_end()
+        } else {
+            "remove muxrift reply rule"
+        }
+    );
+    if enable && (current.is_none() || manifest.codex_reply_rule.as_ref() != Some(&path)) {
+        Ok(Some((path, true)))
+    } else if disable && (current.is_some() || manifest.codex_reply_rule.is_some()) {
+        Ok(Some((path, false)))
+    } else {
+        Ok(None)
+    }
+}
+
+// Doctor uses the installer's parser and its actual replacement logic on clones.
+// A change means install would repair a missing, duplicate or outdated handler.
+pub(crate) fn hook_health(tool: &str, binary: &Path) -> Result<(bool, Option<bool>)> {
+    let path = if tool == "claude" {
+        home("CLAUDE_CONFIG_DIR", ".claude")?.join("settings.json")
+    } else {
+        home("CODEX_HOME", ".codex")?.join("hooks.json")
+    };
+    let doc = read_optional(&path)?
+        .map(|bytes| document(&bytes, &path))
+        .transpose()?
+        .unwrap_or_else(|| json!({}));
+    let mut hooks_ok = true;
+    let mut wakes_ok = true;
+    let mut wake_present = false;
+    for event in EVENTS.iter().take(if tool == "claude" { 4 } else { 3 }) {
+        let groups = match doc.get("hooks").and_then(|hooks| hooks.get(event)) {
+            Some(value) => value
+                .as_array()
+                .with_context(|| format!("{}: invalid hooks for {event}", path.display()))?
+                .clone(),
+            None => Vec::new(),
+        };
+        hooks_ok &= !replace_handlers(
+            &mut groups.clone(),
+            &hook_command(binary, tool, event)?,
+            tool,
+            event,
+            true,
+        );
+        if tool == "claude" && *event != "SessionEnd" {
+            wake_present |= groups
+                .iter()
+                .filter_map(|group| group.get("hooks")?.as_array())
+                .flatten()
+                .filter_map(|handler| handler.get("command")?.as_str())
+                .any(|cmd| is_muxrift_command(cmd, tool, "Watch"));
+            wakes_ok &= !replace_handlers(
+                &mut groups.clone(),
+                &hook_command(binary, tool, "Watch")?,
+                tool,
+                "Watch",
+                true,
+            );
+        }
+    }
+    Ok((hooks_ok, wake_present.then_some(wakes_ok)))
 }

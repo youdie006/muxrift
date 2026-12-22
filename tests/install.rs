@@ -1231,3 +1231,142 @@ fn upgrade_from_v01_preserves_original_backup_and_restores_bytes() {
         original
     );
 }
+
+const REPLY_RULE: &str = "# Allow replies to peer sessions through muxrift.\nprefix_rule(pattern=[\"muxrift\", \"send\"], decision=\"allow\")\n";
+
+#[test]
+fn codex_reply_rule_preview_create_idempotent_and_uninstall() {
+    let env = Env::new();
+    env.command()
+        .args(["install", "--codex-replies"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("rules/muxrift.rules"))
+        .stdout(predicate::str::contains(
+            "prefix_rule(pattern=[\"muxrift\", \"send\"], decision=\"allow\")",
+        ));
+    assert!(!env.path("CODEX_HOME/rules").exists());
+    env.command()
+        .args(["install", "--codex-replies", "--yes"])
+        .assert()
+        .success();
+    assert_eq!(
+        fs::read_to_string(env.path("CODEX_HOME/rules/muxrift.rules")).unwrap(),
+        REPLY_RULE
+    );
+    assert_eq!(
+        fs::metadata(env.path("CODEX_HOME/rules/muxrift.rules"))
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777,
+        0o600
+    );
+    let manifest = fs::read(env.path("MUXRIFT_HOME/install-manifest.json")).unwrap();
+    env.command()
+        .args(["install", "--codex-replies", "--yes"])
+        .assert()
+        .success();
+    assert_eq!(
+        fs::read(env.path("MUXRIFT_HOME/install-manifest.json")).unwrap(),
+        manifest
+    );
+    env.apply();
+    assert_eq!(
+        fs::read_to_string(env.path("CODEX_HOME/rules/muxrift.rules")).unwrap(),
+        REPLY_RULE
+    );
+    env.uninstall();
+    assert!(!env.path("CODEX_HOME/rules").exists());
+}
+
+#[test]
+fn codex_reply_rule_foreign_content_is_untouched() {
+    let env = Env::new();
+    fs::create_dir(env.path("CODEX_HOME/rules")).unwrap();
+    let path = env.path("CODEX_HOME/rules/muxrift.rules");
+    fs::write(&path, "foreign\n").unwrap();
+    env.command()
+        .args(["install", "--codex-replies", "--yes"])
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("refus"));
+    assert_eq!(fs::read_to_string(&path).unwrap(), "foreign\n");
+    env.command()
+        .args(["install", "--no-codex-replies", "--yes"])
+        .assert()
+        .code(1);
+    assert_eq!(fs::read_to_string(&path).unwrap(), "foreign\n");
+}
+
+#[test]
+fn codex_reply_rule_remove_and_preserve_edits_and_preexisting_directory() {
+    for edited in [false, true] {
+        let env = Env::new();
+        fs::create_dir(env.path("CODEX_HOME/rules")).unwrap();
+        env.command()
+            .args(["install", "--codex-replies", "--yes"])
+            .assert()
+            .success();
+        let path = env.path("CODEX_HOME/rules/muxrift.rules");
+        if edited {
+            fs::write(&path, "edited").unwrap();
+            env.uninstall();
+            assert_eq!(fs::read_to_string(&path).unwrap(), "edited");
+        } else {
+            env.command()
+                .args(["install", "--no-codex-replies", "--yes"])
+                .assert()
+                .success();
+            assert!(!path.exists());
+            env.uninstall();
+        }
+        assert!(env.path("CODEX_HOME/rules").is_dir());
+    }
+}
+
+#[test]
+fn codex_reply_rule_default_notice_absent_codex_and_old_manifest() {
+    let env = Env::new();
+    for args in [vec!["install"], vec!["install", "--yes"]] {
+        env.command().args(args).assert().success().stdout(predicate::str::contains("Codex may ask before each reply; add --codex-replies to allow `muxrift send` without asking."));
+    }
+    let mut manifest = env.manifest();
+    manifest.as_object_mut().unwrap().remove("codex_reply_rule");
+    fs::write(
+        env.path("MUXRIFT_HOME/install-manifest.json"),
+        serde_json::to_vec(&manifest).unwrap(),
+    )
+    .unwrap();
+    env.uninstall();
+    env.omit("codex");
+    env.command()
+        .args(["install", "--codex-replies", "--yes"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Codex reply rule skipped"));
+    assert!(!env.path("CODEX_HOME/rules").exists());
+}
+
+#[test]
+fn codex_reply_notice_finishes_an_applied_install() {
+    let env = Env::new();
+    env.command().args(["install", "--yes"]).assert().success()
+        .stdout(predicate::str::ends_with("Codex may ask before each reply; add --codex-replies to allow `muxrift send` without asking.\n"));
+}
+
+#[test]
+fn reply_notice_stops_once_the_rule_is_installed() {
+    let env = TestEnv::new();
+    for args in [
+        &["install", "--yes", "--codex-replies"][..],
+        &["install"],
+        &["install", "--yes"],
+    ] {
+        env.command()
+            .args(args)
+            .assert()
+            .success()
+            .stdout(predicate::str::contains("before each reply").not());
+    }
+}

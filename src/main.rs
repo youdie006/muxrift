@@ -4,13 +4,28 @@ use clap::Parser;
 
 mod cli;
 mod commands;
+mod doctor;
 mod hook_claude;
 mod hook_codex;
 mod hook_common;
 mod hook_watch;
 mod install;
+mod tools;
+mod update;
 
 fn main() -> ExitCode {
+    // Dispatch before clap so even help flags, -- and non-UTF-8 reach the tool.
+    if let Some(tool) = std::env::args_os()
+        .nth(1)
+        .and_then(|arg| match arg.to_str() {
+            Some("wiki") => Some("sessionwiki"),
+            Some("account") => Some("swapdex"),
+            Some("pro") => Some("prodex"),
+            _ => None,
+        })
+    {
+        return tools::run(tool, std::env::args_os().skip(2));
+    }
     let cli = match cli::Cli::try_parse() {
         Ok(cli) => cli,
         Err(error) => {
@@ -48,17 +63,31 @@ fn main() -> ExitCode {
         cli::Command::Install {
             with_prodex,
             no_wake,
+            codex_replies,
+            no_codex_replies,
             yes,
-        } => installer_result(install::install(with_prodex, no_wake, yes)),
+        } => installer_result(install::install(
+            with_prodex,
+            no_wake,
+            codex_replies,
+            no_codex_replies,
+            yes,
+        )),
         cli::Command::Uninstall { yes } => installer_result(install::uninstall(yes)),
-        command => match commands::run(command) {
-            Ok(true) => ExitCode::SUCCESS,
-            Ok(false) => ExitCode::from(1),
-            Err(error) => {
-                commands::error(&format!("{error:#}"));
-                ExitCode::from(1)
-            }
-        },
+        cli::Command::Doctor => command_result(doctor::run()),
+        cli::Command::Update { yes } => installer_result(update::run(yes)),
+        command => command_result(commands::run(command)),
+    }
+}
+
+fn command_result(result: anyhow::Result<bool>) -> ExitCode {
+    match result {
+        Ok(true) => ExitCode::SUCCESS,
+        Ok(false) => ExitCode::from(1),
+        Err(error) => {
+            commands::error(&format!("{error:#}"));
+            ExitCode::from(1)
+        }
     }
 }
 

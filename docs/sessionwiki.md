@@ -1,5 +1,7 @@
 # sessionwiki: read what another session did
 
+`muxrift wiki [ARGS]...` runs the same commands as `sessionwiki [ARGS]...`.
+
 Muxrift moves messages. sessionwiki answers the question that usually comes before one: what did the other session already do? It indexes the transcripts Claude Code, Codex and other agents leave on disk, and serves them to any session over MCP.
 
 `muxrift install` registers it in both tools:

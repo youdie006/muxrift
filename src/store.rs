@@ -306,7 +306,27 @@ impl Store {
     /// Returns an error if stored session data cannot be read or decoded.
     pub fn sessions(&self) -> Result<Vec<Session>> {
         let _lock = lock(&self.home.join("sessions/lock"))?;
-        let mut sessions: Vec<Session> = json_paths(&self.home.join("sessions"), "json")?
+        Self::inspect_sessions(&self.home)
+    }
+
+    /// Read a session snapshot without creating directories or lock files.
+    ///
+    /// # Errors
+    /// Returns an error if an existing session cannot be read or decoded.
+    pub fn inspect_sessions(home: &Path) -> Result<Vec<Session>> {
+        let directory = home.join("sessions");
+        let paths = match json_paths(&directory, "json") {
+            Ok(paths) => paths,
+            Err(error)
+                if error
+                    .downcast_ref::<std::io::Error>()
+                    .is_some_and(|error| error.kind() == std::io::ErrorKind::NotFound) =>
+            {
+                return Ok(Vec::new())
+            }
+            Err(error) => return Err(error),
+        };
+        let mut sessions: Vec<Session> = paths
             .into_iter()
             .map(|path| Ok(serde_json::from_reader(File::open(path)?)?))
             .collect::<Result<_>>()?;

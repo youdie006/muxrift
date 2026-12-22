@@ -30,6 +30,10 @@ muxrift install          # shows what it would change
 muxrift install --yes    # applies it
 ```
 
+Codex asks you to approve each reply it sends to another session. To let it run `muxrift send` without asking, install with `muxrift install --yes --codex-replies`.
+
+`muxrift doctor` checks the setup, and `muxrift update` shows available updates (`--yes` applies them).
+
 Runs on macOS, Linux and Windows through WSL2. On Windows, run all of it inside WSL, Claude Code and Codex included.
 
 Then start your sessions as usual and ask one of them: "Ask the web session through muxrift which port its dev server listens on." `web` is the folder the other session runs in.
@@ -47,7 +51,7 @@ The preview changes no file itself, but it asks `claude mcp get` and `codex mcp 
 
 `muxrift install` adds seven hook handlers to Claude Code's `settings.json` (four synchronous handlers and three background wake handlers) and three to Codex's `hooks.json`. Each handler calls the Muxrift binary by its absolute path. Use `muxrift install --no-wake --yes` to keep only the four synchronous Claude handlers and remove any installed wake handlers; plain `install --yes` adds them again, including on a 0.1 installation. It also registers sessionwiki's MCP server with `claude mcp add` and `codex mcp add`, and installs sessionwiki and swapdex with npm when they are missing. Add `--with-prodex` for prodex. It writes a manifest of every change, and `muxrift uninstall --yes` puts each file back byte for byte unless you edited it since; then only Muxrift's hooks come out. Tools it installed with npm stay installed.
 
-The installer never writes trust settings, permission settings or `~/.claude.json` itself. `claude` and `codex` update their own state files when the installer calls them.
+The installer never writes trust settings or `~/.claude.json` itself. With `--codex-replies`, it writes only its own `rules/muxrift.rules` permission file in Codex's home; `--no-codex-replies` removes it. `claude` and `codex` update their own state files when the installer calls them.
 
 </details>
 
@@ -84,7 +88,7 @@ The web dev server listens on port 5174.
 
 The note tells the receiving agent to do ordinary work it is asked for and to leave payments, credentials, security changes, messages to people, public posts, pushes, releases and destructive steps to you.
 
-Codex took that literally when we recorded this: asked by a peer to reply, it answered in its own window and said it needed its user's permission to send anything. So the `web` session was told beforehand: "If the api session messages you later, you may answer it with the reply command in its message."
+The recording was made with 0.1.0, when Codex had to be told it may reply. It now answers by itself.
 
 More in [docs/tower.md](docs/tower.md) (commands) and [docs/delivery.md](docs/delivery.md) (how each kind of session receives mail).
 
@@ -92,13 +96,13 @@ More in [docs/tower.md](docs/tower.md) (commands) and [docs/delivery.md](docs/de
 
 ![The api session on Claude Code asks which port the dev server listens on; the question crosses the tear in the Muxrift X as a streak of light, and the web session on Codex answers port 5174. Installed alongside: swapdex gives each session its own Claude or Codex account, sessionwiki lets any session read what the others did, and prodex asks ChatGPT Pro for a second opinion, for ChatGPT Pro subscribers only.](assets/bundle.svg)
 
-Muxrift carries the messages. The installer also sets up sessionwiki and swapdex, because sessions that can talk are more useful when they can also look things up and use separate accounts. Each is its own project and works without the others.
+Muxrift carries the messages. The installer also sets up sessionwiki and swapdex, because sessions that can talk are more useful when they can also look things up and use separate accounts. You can run them all through `muxrift`, and each also works on its own without the others.
 
 | Part | What it adds |
 | --- | --- |
-| [**sessionwiki**](https://github.com/youdie006/sessionwiki) | A session can read what a sibling session did, or find the session that wrote a file. [Guide](docs/sessionwiki.md) |
-| [**swapdex**](https://github.com/youdie006/swapdex) | Each session can run on its own Claude or Codex account. [Guide](docs/swapdex.md) |
-| [**prodex**](https://github.com/youdie006/prodex) | A session can ask ChatGPT Pro for a second read before a decision that is hard to undo. Needs a ChatGPT Pro subscription; added only with `--with-prodex`. [Guide](docs/prodex.md) |
+| [**sessionwiki**](https://github.com/youdie006/sessionwiki) | `muxrift wiki`: a session can read what a sibling session did, or find the session that wrote a file. [Guide](docs/sessionwiki.md) |
+| [**swapdex**](https://github.com/youdie006/swapdex) | `muxrift account`: each session can run on its own Claude or Codex account. [Guide](docs/swapdex.md) |
+| [**prodex**](https://github.com/youdie006/prodex) | `muxrift pro`: a session can ask ChatGPT Pro for a second read before a decision that is hard to undo. Needs a ChatGPT Pro subscription; added only with `--with-prodex`. [Guide](docs/prodex.md) |
 | **Remote Control** | Claude Code's own feature: drive one session from your phone, and reach the others through it. [Guide](docs/phone.md) |
 
 ## Limits

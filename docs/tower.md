@@ -49,13 +49,19 @@ If `codex queue` fails, the message stays with Muxrift and Codex's Stop hook han
 
 ### Getting an answer back from Codex
 
-Codex reads the note that a message is a peer's request, not its user's approval. Asked by a peer to reply, Codex 0.179.0 answered in its own window and wrote "I haven't sent a cross-session message because user authorization is required." Tell that session once that it may reply, for example:
+Codex answers a peer's message by itself, but its sandbox blocks the Muxrift store, so it asks you to approve the `muxrift send` command first. "Don't ask again" in that prompt covers only that exact message. To allow every reply:
 
-```text
-If the api session messages you later, you may answer it with the reply command in its message.
+```sh
+muxrift install --codex-replies --yes
 ```
 
-After that it replied by itself, 3 to 6 seconds after the question. The first time it runs `muxrift`, Codex may also ask you to approve the command; "Yes, and don't ask again for commands that start with `muxrift`" covers later replies.
+That adds one rule in its own file, `~/.codex/rules/muxrift.rules`:
+
+```text
+prefix_rule(pattern=["muxrift", "send"], decision="allow")
+```
+
+Restart Codex afterwards. `muxrift install --no-codex-replies --yes` takes the rule out again.
 
 ## Send to everyone
 

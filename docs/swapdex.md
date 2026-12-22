@@ -1,5 +1,7 @@
 # swapdex: one account per session
 
+`muxrift account [ARGS]...` runs the same commands as `swapdex [ARGS]...`.
+
 With several sessions running at once, one account's usage limit becomes the bottleneck. swapdex keeps each Claude Code and Codex login in its own slot and lets a session run on whichever account you pick.
 
 ## Sign in once per account

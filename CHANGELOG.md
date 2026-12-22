@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- `muxrift wiki`, `muxrift account` and `muxrift pro` pass commands through to
+  sessionwiki, swapdex and prodex, including help flags and exit status.
+- `muxrift doctor` checks hooks, tools and sessions without changing files.
+  `muxrift update` previews npm updates; `--yes` applies and verifies them,
+  leaving tools installed another way alone.
+- `muxrift install --codex-replies --yes` adds an optional Codex rule so replies
+  through `muxrift send` do not need command approval each time. Uninstall or
+  `install --no-codex-replies --yes` removes it if it is still unchanged.
 - An idle Claude Code session in a terminal now wakes and starts a turn within
   about a second of a message arriving; before, the message waited for your next
   prompt. A busy session can get it after the command it is running. This uses
